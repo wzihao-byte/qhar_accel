@@ -1,0 +1,6 @@
+﻿torch
+numpy
+pyyaml
+scikit-learn
+matplotlib
+pytest

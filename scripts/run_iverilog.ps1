@@ -1,0 +1,52 @@
+param(
+    [string]$Iverilog = "iverilog",
+    [string]$Vvp = "vvp"
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $RepoRoot
+
+$BuildDir = Join-Path $RepoRoot "reports\rtl_compare\iverilog"
+New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
+$LogDir = Join-Path $RepoRoot "reports\rtl_compare"
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+
+function Invoke-Logged {
+    param(
+        [string]$Exe,
+        [string[]]$ArgsList,
+        [string]$LogPath
+    )
+
+    & $Exe @ArgsList 2>&1 | Tee-Object -FilePath $LogPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Command failed with exit code $LASTEXITCODE`: $Exe $($ArgsList -join ' ')"
+    }
+}
+
+Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_rtl_demo", "--out_dir", "tb/vectors") (Join-Path $LogDir "export_tiny_vectors.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_mac_unit.vvp"), "rtl\mac_unit.v", "tb\verilog\tb_mac_unit.v") (Join-Path $LogDir "tb_mac_unit_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_mac_unit.vvp")) (Join-Path $LogDir "tb_mac_unit_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_sat_int8.vvp"), "rtl\sat_int8.v", "tb\verilog\tb_sat_int8.v") (Join-Path $LogDir "tb_sat_int8_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_sat_int8.vvp")) (Join-Path $LogDir "tb_sat_int8_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_requantize.vvp"), "rtl\requantize.v", "tb\verilog\tb_requantize.v") (Join-Path $LogDir "tb_requantize_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_requantize.vvp")) (Join-Path $LogDir "tb_requantize_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_fc_engine.vvp"), "rtl\fc_engine.v", "tb\verilog\tb_fc_engine.v") (Join-Path $LogDir "tb_fc_engine_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_fc_engine.vvp")) (Join-Path $LogDir "tb_fc_engine_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine.vvp"), "rtl\qhar_top.v", "tb\verilog\tb_conv1d_engine.v") (Join-Path $LogDir "tb_conv1d_engine_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_conv1d_engine.vvp")) (Join-Path $LogDir "tb_conv1d_engine_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_depthwise_conv1d.vvp"), "rtl\depthwise_conv1d.v", "tb\verilog\tb_depthwise_conv1d.v") (Join-Path $LogDir "tb_depthwise_conv1d_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_depthwise_conv1d.vvp")) (Join-Path $LogDir "tb_depthwise_conv1d_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_pointwise_conv1d.vvp"), "rtl\pointwise_conv1d.v", "tb\verilog\tb_pointwise_conv1d.v") (Join-Path $LogDir "tb_pointwise_conv1d_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_pointwise_conv1d.vvp")) (Join-Path $LogDir "tb_pointwise_conv1d_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_top.vvp"), "rtl\qhar_top.v", "tb\verilog\tb_qhar_top.v") (Join-Path $LogDir "tb_qhar_top_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_top.vvp")) (Join-Path $LogDir "tb_qhar_top_sim.log")

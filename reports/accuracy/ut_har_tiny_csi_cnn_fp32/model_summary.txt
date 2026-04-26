@@ -1,0 +1,21 @@
+Model Summary
+=============
+
+TinyCSIConvNet(
+  (conv1): Conv1d(90, 16, kernel_size=(5,), stride=(1,), padding=(2,))
+  (relu1): ReLU()
+  (conv2): Conv1d(16, 32, kernel_size=(3,), stride=(1,), padding=(1,))
+  (relu2): ReLU()
+  (fc): Linear(in_features=32, out_features=7, bias=True)
+)
+
+Trainable parameters: 9,015
+Input shape for MAC estimate: (1, 90, 250)
+Conv1D MACs: 2,184,000
+Linear MACs: 224
+Total MACs: 2,184,224
+
+Layer MACs:
+- conv1 (Conv1d), output=(1, 16, 250), macs=1,800,000
+- conv2 (Conv1d), output=(1, 32, 250), macs=384,000
+- fc (Linear), output=(1, 7), macs=224

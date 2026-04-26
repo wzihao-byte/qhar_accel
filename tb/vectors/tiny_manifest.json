@@ -1,0 +1,49 @@
+{
+  "files": {
+    "conv_bias": "tiny_conv_bias_int32.hex",
+    "conv_output": "tiny_conv_output_int32.hex",
+    "conv_weight": "tiny_conv_weight_int8.hex",
+    "fc_bias": "tiny_fc_bias_int32.hex",
+    "fc_weight": "tiny_fc_weight_int8.hex",
+    "input": "tiny_input_int8.hex",
+    "logits": "tiny_logits_int32.hex"
+  },
+  "flatten_order": {
+    "activation_[C,T]": "for c in range(C): for t in range(T): write x[c,t]",
+    "conv_weight_[O,I,K]": "for o in range(O): for i in range(I): for k in range(K): write w[o,i,k]",
+    "fc_weight_[O,I]": "for o in range(O): for i in range(I): write w[o,i]",
+    "vector_[N]": "for n in range(N): write x[n]"
+  },
+  "format_version": 1,
+  "integer_text_format": "one signed decimal integer per line",
+  "mode": "tiny_rtl_demo",
+  "seed": 20260425,
+  "shapes": {
+    "conv_bias": [
+      4
+    ],
+    "conv_output": [
+      4,
+      16
+    ],
+    "conv_weight": [
+      4,
+      2,
+      3
+    ],
+    "fc_bias": [
+      3
+    ],
+    "fc_weight": [
+      3,
+      4
+    ],
+    "input": [
+      2,
+      16
+    ],
+    "logits": [
+      3
+    ]
+  }
+}
