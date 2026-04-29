@@ -35,9 +35,9 @@ the operations that dominate larger CSI models.
 
 HWTcnCSI keeps the same regular operation set but introduces dilated
 depthwise-separable Conv1D blocks to increase the temporal receptive field
-while controlling parameter and MAC counts. It is the proposed model; its
-results should not be claimed superior until UT-HAR FP32 and INT8 experiments
-are actually completed.
+while controlling parameter and MAC counts. It is the proposed model in this
+repository, and the UT-HAR FP32/INT8 workflow has now been completed for both
+TinyCSIConvNet and HWTcnCSI.
 
 ## 3. Workflow
 
@@ -118,6 +118,23 @@ macro-F1 is reached around epoch 15, after which mild overfitting appears.*
 | UT-HAR | TinyCSIConvNet | FP32 | Validation | 0.6149 | 0.5614 |
 | UT-HAR | TinyCSIConvNet | FP32 | Test | 0.5940 | 0.5078 |
 | UT-HAR | TinyCSIConvNet | INT8 PTQ | Test | 0.6040 | 0.5186 |
+| UT-HAR | HWTcnCSI | FP32 | Validation | 0.9133 | 0.9041 |
+| UT-HAR | HWTcnCSI | FP32 | Test | 0.8800 | 0.8474 |
+| UT-HAR | HWTcnCSI | INT8 PTQ | Test | 0.8820 | 0.8519 |
+
+The HWTcnCSI rows above were produced by:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_ut_har_hw_tcn_compare.ps1
+```
+
+The script trains FP32, evaluates on the test split, runs INT8 PTQ, runs the
+INT8 golden model, and refreshes
+`reports/comparison/ut_har_model_comparison.csv` and
+`reports/comparison/ut_har_model_comparison.md`. For HWTcnCSI, INT8 PTQ
+preserves the FP32 prediction almost exactly: prediction agreement is 0.9820,
+mean absolute logit error is 0.3269, and maximum absolute logit error is
+3.8619 over 500 UT-HAR test samples.
 
 ![FP32 vs INT8 comparison](reports/figures/08_fp32_vs_int8.png)
 
@@ -171,32 +188,79 @@ to `reports/rtl_compare/`, and tiny exported vectors are stored under
 ![RTL simulation results](reports/figures/13_rtl_simulations.png)
 
 *Figure 7. Icarus Verilog testbench results. The MAC unit, FC engine, Conv1D
-engine, and the integrated `qhar_top` all match the Python golden model
-bit-for-bit on their tiny test vectors.*
+engine, integrated `qhar_top`, HWTcnCSI arithmetic blocks, and
+`qhar_tiny_int8_top` all match the Python golden model bit-for-bit on their
+deterministic test vectors.*
 
 | Module | Test | Max error | Mismatches | Status |
 | --- | --- | ---: | ---: | --- |
 | `mac_unit` | signed multiply-add unit | 0 | 0 | PASS |
+| `sat_int8` | signed INT32 to INT8 saturation | 0 | 0 | PASS |
+| `requantize` | signed multiplier-shift requantization | 0 | 0 | PASS |
 | `fc_engine` | tiny FC vector | 0 | 0 | PASS |
 | `conv1d_engine` | tiny Python-exported Conv1D vector | 0 | 0 | PASS |
+| `depthwise_conv1d` | same-length depthwise Conv1D vector | 0 | 0 | PASS |
+| `pointwise_conv1d` | 1x1 channel-mixing Conv1D vector | 0 | 0 | PASS |
 | `qhar_top` | Conv1D/ReLU/GAP/FC integration vector | 0 | 0 | PASS |
+| `qhar_tiny_int8_top` | full tiny INT8 Conv/ReLU/Conv/ReLU/GAP/FC datapath | 0 | 0 | PASS |
 
 The Icarus workflow additionally exercises `tb_sat_int8`, `tb_requantize`,
 `tb_depthwise_conv1d`, and `tb_pointwise_conv1d` for the HWTcnCSI arithmetic
-blocks.
+blocks, and `tb_qhar_tiny_int8_top` for the new fully INT8 tiny top-level
+datapath. The script exports deterministic vectors via
+`python -m python.export_test_vectors --tiny_int8_top --out_dir tb/vectors/tiny_int8_top`
+and then compiles and runs the matching testbench. The tiny INT8 top testbench
+now compares every layer boundary, not only final logits:
+`conv1_acc_int32`, `conv1_requant_int8`, `conv1_relu_int8`,
+`conv2_acc_int32`, `conv2_requant_int8`, `conv2_relu_int8`,
+`gap_sum_int32`, `gap_int8`, `fc_acc_int32`, and `logits`.
+
+### RTL Debug and Fix Log
+
+An early `tb_qhar_tiny_int8_top` run failed even though all standalone
+arithmetic blocks and old integration tests passed. The failing output started
+at `conv1_relu` and ended with incorrect logits:
+
+```text
+FAIL tb_qhar_tiny_int8_top logits idx=0 expected=-120 actual=582
+FAIL tb_qhar_tiny_int8_top logits idx=1 expected=76 actual=-55
+FAIL tb_qhar_tiny_int8_top logits idx=2 expected=-156 actual=158
+tb_qhar_tiny_int8_top conv1_relu mismatches=62 max_err=127
+tb_qhar_tiny_int8_top conv2_relu mismatches=57 max_err=127
+tb_qhar_tiny_int8_top gap_int8   mismatches=5 max_err=138
+tb_qhar_tiny_int8_top logits     mismatches=3 max_err=702
+tb_qhar_tiny_int8_top FAIL total_mismatches=127
+```
+
+The fix was instrumented rather than guessed. Python now exports the full tiny
+INT8 top boundary set, and `qhar_tiny_int8_top.v` exposes debug memories for
+the same boundaries. The first bad boundary was `conv1_requant`: `conv1_acc`
+matched exactly, but `conv1_requant[0]` expected `-3` and RTL produced `127`.
+With `acc=-23`, `M=1024`, and `S=13`, the correct arithmetic is
+`(-23 * 1024) >>> 13 = -3`.
+
+Root cause: the top-level local requantization function used an unsigned
+concatenation expression for the INT8 saturation thresholds. Negative
+`shifted_local` values could be compared as unsigned large positive values and
+therefore incorrectly saturated to `127`. The standalone `rtl/requantize.v`
+module was already correct; the bug was local to the new top-level integration
+function. The fix replaced those expressions with signed 64-bit-equivalent
+threshold constants. After the fix, every `tb_qhar_tiny_int8_top` boundary
+reports `mismatches=0 max_err=0` and the test prints PASS.
 
 ## 8. Model Comparison
 
 The full comparison considers accuracy, macro-F1, parameter count, estimated
-MACs, and INT8 stability metrics. HWTcnCSI rows are placeholders until its
-UT-HAR FP32 and INT8 experiments are run.
+MACs, and INT8 stability metrics. HWTcnCSI improves the single-seed UT-HAR
+test accuracy and macro-F1 over TinyCSIConvNet while using about 2.33x more
+estimated MACs.
 
 | Model | Precision | Accuracy | Macro-F1 | Params | Est. MACs | Pred. agr. | Mean abs logit err |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | TinyCSIConvNet | FP32 | 0.5940 | 0.5078 | 9,015 | 2.18M | N/A | N/A |
 | TinyCSIConvNet | INT8 | 0.6040 | 0.5186 | 9,015 | 2.18M | 0.9600 | 0.0377 |
-| HWTcnCSI | FP32 | pending | pending | 21,111 | 5.09M | N/A | N/A |
-| HWTcnCSI | INT8 | pending | pending | 21,111 | 5.09M | pending | pending |
+| HWTcnCSI | FP32 | 0.8800 | 0.8474 | 21,111 | 5.09M | N/A | N/A |
+| HWTcnCSI | INT8 | 0.8820 | 0.8519 | 21,111 | 5.09M | 0.9820 | 0.3269 |
 
 ## 9. Synthesis Status
 
@@ -237,10 +301,10 @@ point-cloud graph models are out of scope for this first accelerator.
 ## 12. Next Milestones
 
 The next steps are to install Vivado and run the prepared synthesis script,
-extract utilization and timing numbers, complete the HWTcnCSI UT-HAR FP32 and
-INT8 experiments, improve UT-HAR accuracy beyond the tiny baseline through
-repeated runs or cross-validation, add quantization-aware training, explore
-INT4 and mixed-precision quantization, and prepare a path toward FPGA
+extract utilization and timing numbers, expand the HWTcnCSI RTL path beyond
+standalone arithmetic blocks, improve UT-HAR robustness through repeated runs
+or cross-validation, add quantization-aware training, explore INT4 and
+mixed-precision quantization, and prepare a path toward FPGA
 deployment with live or replayed CSI streams. The same workflow is also a
 candidate template for mmWave micro-Doppler spectrogram acceleration.
 

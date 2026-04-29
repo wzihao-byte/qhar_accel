@@ -1,0 +1,111 @@
+{
+  "files": {
+    "conv1_acc_int32_expected": "conv1_acc_int32_expected.hex",
+    "conv1_bias": "conv1_bias_int32.hex",
+    "conv1_relu_int8_expected": "conv1_relu_int8_expected.hex",
+    "conv1_requant_int8_expected": "conv1_requant_int8_expected.hex",
+    "conv1_weight": "conv1_weight_int8.hex",
+    "conv2_acc_int32_expected": "conv2_acc_int32_expected.hex",
+    "conv2_bias": "conv2_bias_int32.hex",
+    "conv2_relu_int8_expected": "conv2_relu_int8_expected.hex",
+    "conv2_requant_int8_expected": "conv2_requant_int8_expected.hex",
+    "conv2_weight": "conv2_weight_int8.hex",
+    "fc_acc_int32_expected": "fc_acc_int32_expected.hex",
+    "fc_bias": "fc_bias_int32.hex",
+    "fc_weight": "fc_weight_int8.hex",
+    "gap_int8_expected": "gap_int8_expected.hex",
+    "gap_sum_int32_expected": "gap_sum_int32_expected.hex",
+    "input": "input_int8.hex",
+    "logits_expected": "logits_expected.hex",
+    "requant_params": "requant_params.hex"
+  },
+  "format_version": 1,
+  "mode": "tiny_int8_top",
+  "requantization": {
+    "conv1": {
+      "M": 1024,
+      "S": 13
+    },
+    "conv2": {
+      "M": 1024,
+      "S": 13
+    },
+    "fc": {
+      "M": 1,
+      "S": 0,
+      "applied": false
+    },
+    "fc_requant_enabled": false,
+    "gap": {
+      "M": 1024,
+      "S": 13
+    },
+    "policy": "saturate_int8((acc_int32 * M) >>> S)"
+  },
+  "seed": 20260428,
+  "shapes": {
+    "conv1_acc_int32_expected": [
+      4,
+      16
+    ],
+    "conv1_bias": [
+      4
+    ],
+    "conv1_relu_int8_expected": [
+      4,
+      16
+    ],
+    "conv1_requant_int8_expected": [
+      4,
+      16
+    ],
+    "conv1_weight": [
+      4,
+      2,
+      3
+    ],
+    "conv2_acc_int32_expected": [
+      5,
+      16
+    ],
+    "conv2_bias": [
+      5
+    ],
+    "conv2_relu_int8_expected": [
+      5,
+      16
+    ],
+    "conv2_requant_int8_expected": [
+      5,
+      16
+    ],
+    "conv2_weight": [
+      5,
+      4,
+      3
+    ],
+    "fc_acc_int32_expected": [
+      3
+    ],
+    "fc_bias": [
+      3
+    ],
+    "fc_weight": [
+      3,
+      5
+    ],
+    "gap_int8_expected": [
+      5
+    ],
+    "gap_sum_int32_expected": [
+      5
+    ],
+    "input": [
+      2,
+      16
+    ],
+    "logits_expected": [
+      3
+    ]
+  }
+}

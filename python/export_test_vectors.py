@@ -45,11 +45,23 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Export a tiny deterministic Conv1D/GAP/FC vector set for RTL simulation.",
     )
+    parser.add_argument(
+        "--tiny_int8_top",
+        action="store_true",
+        help=(
+            "Export a tiny deterministic INT8 vector set for the qhar_tiny_int8_top "
+            "Verilog module, including layer-boundary requantization parameters and "
+            "expected intermediate INT8 tensors."
+        ),
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    if args.tiny_int8_top:
+        export_tiny_int8_top(resolve_project_path(args.out_dir))
+        return
     if args.tiny_rtl_demo:
         export_tiny_rtl_demo(resolve_project_path(args.out_dir))
         return
@@ -232,6 +244,216 @@ def export_tiny_rtl_demo(out_dir: Path) -> None:
         out_dir / "tiny_manifest.json",
     )
     print(f"Exported tiny RTL demo vectors to {out_dir}")
+
+
+def export_tiny_int8_top(out_dir: Path) -> None:
+    """Export bit-exact INT8 vectors for ``qhar_tiny_int8_top``.
+
+    The arithmetic policy mirrors ``rtl/requantize.v``:
+
+    - signed INT8 multiply, signed INT32 accumulation, signed bias add
+    - requantization is ``saturate_int8((acc_int32 * M) >>> S)``
+    - ReLU on signed INT8 (clamp negatives to zero)
+    - GAP is ``sum(int8)`` followed by the same requantization rule
+    - the final FC stage produces signed INT32 logits (no requant by default)
+    """
+
+    out_dir = ensure_dir(out_dir)
+    rng = np.random.default_rng(20260428)
+
+    c_in = 2
+    t_in = 16
+    c1 = 4
+    k1 = 3
+    c2 = 5
+    k2 = 3
+    num_classes = 3
+    pad1 = k1 // 2
+    pad2 = k2 // 2
+
+    input_int8 = rng.integers(-32, 33, size=(c_in, t_in), dtype=np.int16).astype(np.int8)
+    conv1_w_int8 = rng.integers(-4, 5, size=(c1, c_in, k1), dtype=np.int16).astype(np.int8)
+    conv1_b_int32 = rng.integers(-64, 65, size=(c1,), dtype=np.int32)
+    conv2_w_int8 = rng.integers(-4, 5, size=(c2, c1, k2), dtype=np.int16).astype(np.int8)
+    conv2_b_int32 = rng.integers(-64, 65, size=(c2,), dtype=np.int32)
+    fc_w_int8 = rng.integers(-4, 5, size=(num_classes, c2), dtype=np.int16).astype(np.int8)
+    fc_b_int32 = rng.integers(-128, 129, size=(num_classes,), dtype=np.int32)
+
+    # Multiplier-shift values chosen to land the INT32 accumulator back in INT8
+    # range with a non-trivial shift. M is signed INT32, S is unsigned 8-bit.
+    conv1_m, conv1_s = 1024, 13
+    conv2_m, conv2_s = 1024, 13
+    gap_m, gap_s = 1024, 13
+    fc_m, fc_s = 1, 0  # FC requantization is disabled by default in RTL
+
+    # ---- Conv1 ----
+    conv1_acc = np.zeros((c1, t_in), dtype=np.int64)
+    for out_ch in range(c1):
+        for t in range(t_in):
+            acc = int(conv1_b_int32[out_ch])
+            for ic in range(c_in):
+                for k in range(k1):
+                    in_t = t + k - pad1
+                    if 0 <= in_t < t_in:
+                        acc += int(input_int8[ic, in_t]) * int(conv1_w_int8[out_ch, ic, k])
+            conv1_acc[out_ch, t] = acc
+
+    conv1_post_requant = _requantize_int8(conv1_acc, conv1_m, conv1_s)
+    conv1_relu = np.maximum(conv1_post_requant, 0).astype(np.int8)
+
+    # ---- Conv2 ----
+    conv2_acc = np.zeros((c2, t_in), dtype=np.int64)
+    for out_ch in range(c2):
+        for t in range(t_in):
+            acc = int(conv2_b_int32[out_ch])
+            for ic in range(c1):
+                for k in range(k2):
+                    in_t = t + k - pad2
+                    if 0 <= in_t < t_in:
+                        acc += int(conv1_relu[ic, in_t]) * int(conv2_w_int8[out_ch, ic, k])
+            conv2_acc[out_ch, t] = acc
+
+    conv2_post_requant = _requantize_int8(conv2_acc, conv2_m, conv2_s)
+    conv2_relu = np.maximum(conv2_post_requant, 0).astype(np.int8)
+
+    # ---- GAP ----
+    gap_acc = conv2_relu.astype(np.int64).sum(axis=1)
+    gap_int8 = _requantize_int8(gap_acc, gap_m, gap_s).astype(np.int8)
+
+    # ---- FC ----
+    fc_acc = (fc_w_int8.astype(np.int64) @ gap_int8.astype(np.int64)) + fc_b_int32.astype(np.int64)
+    logits_int32 = np.clip(
+        fc_acc, np.iinfo(np.int32).min, np.iinfo(np.int32).max
+    ).astype(np.int32)
+
+    write_signed_decimal_lines(out_dir / "input_int8.hex", input_int8.reshape(-1))
+    write_signed_decimal_lines(out_dir / "conv1_weight_int8.hex", conv1_w_int8.reshape(-1))
+    write_signed_decimal_lines(out_dir / "conv1_bias_int32.hex", conv1_b_int32.reshape(-1))
+    write_signed_decimal_lines(out_dir / "conv2_weight_int8.hex", conv2_w_int8.reshape(-1))
+    write_signed_decimal_lines(out_dir / "conv2_bias_int32.hex", conv2_b_int32.reshape(-1))
+    write_signed_decimal_lines(out_dir / "fc_weight_int8.hex", fc_w_int8.reshape(-1))
+    write_signed_decimal_lines(out_dir / "fc_bias_int32.hex", fc_b_int32.reshape(-1))
+
+    write_signed_decimal_lines(
+        out_dir / "conv1_acc_int32_expected.hex", conv1_acc.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "conv1_requant_int8_expected.hex", conv1_post_requant.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "conv1_relu_int8_expected.hex", conv1_relu.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "conv2_acc_int32_expected.hex", conv2_acc.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "conv2_requant_int8_expected.hex", conv2_post_requant.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "conv2_relu_int8_expected.hex", conv2_relu.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "gap_sum_int32_expected.hex", gap_acc.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "gap_int8_expected.hex", gap_int8.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "fc_acc_int32_expected.hex", fc_acc.reshape(-1)
+    )
+    write_signed_decimal_lines(
+        out_dir / "logits_expected.hex", logits_int32.reshape(-1)
+    )
+    # Backward-compatible names used by earlier versions of the testbench.
+    write_signed_decimal_lines(out_dir / "expected_conv1_relu_int8.hex", conv1_relu.reshape(-1))
+    write_signed_decimal_lines(out_dir / "expected_conv2_relu_int8.hex", conv2_relu.reshape(-1))
+    write_signed_decimal_lines(out_dir / "expected_gap_int8.hex", gap_int8.reshape(-1))
+    write_signed_decimal_lines(out_dir / "expected_logits_int32.hex", logits_int32.reshape(-1))
+
+    # M and S parameter files (one decimal integer per line)
+    write_signed_decimal_lines(
+        out_dir / "requant_params.hex",
+        np.array(
+            [
+                conv1_m, conv1_s,
+                conv2_m, conv2_s,
+                gap_m,   gap_s,
+                fc_m,    fc_s,
+            ],
+            dtype=np.int64,
+        ),
+    )
+
+    save_json(
+        {
+            "format_version": 1,
+            "mode": "tiny_int8_top",
+            "seed": 20260428,
+            "shapes": {
+                "input": [c_in, t_in],
+                "conv1_weight": [c1, c_in, k1],
+                "conv1_bias": [c1],
+                "conv2_weight": [c2, c1, k2],
+                "conv2_bias": [c2],
+                "fc_weight": [num_classes, c2],
+                "fc_bias": [num_classes],
+                "conv1_acc_int32_expected": [c1, t_in],
+                "conv1_requant_int8_expected": [c1, t_in],
+                "conv1_relu_int8_expected": [c1, t_in],
+                "conv2_acc_int32_expected": [c2, t_in],
+                "conv2_requant_int8_expected": [c2, t_in],
+                "conv2_relu_int8_expected": [c2, t_in],
+                "gap_sum_int32_expected": [c2],
+                "gap_int8_expected": [c2],
+                "fc_acc_int32_expected": [num_classes],
+                "logits_expected": [num_classes],
+            },
+            "requantization": {
+                "policy": "saturate_int8((acc_int32 * M) >>> S)",
+                "fc_requant_enabled": False,
+                "conv1": {"M": conv1_m, "S": conv1_s},
+                "conv2": {"M": conv2_m, "S": conv2_s},
+                "gap":   {"M": gap_m,   "S": gap_s},
+                "fc":    {"M": fc_m,    "S": fc_s, "applied": False},
+            },
+            "files": {
+                "input": "input_int8.hex",
+                "conv1_weight": "conv1_weight_int8.hex",
+                "conv1_bias": "conv1_bias_int32.hex",
+                "conv2_weight": "conv2_weight_int8.hex",
+                "conv2_bias": "conv2_bias_int32.hex",
+                "fc_weight": "fc_weight_int8.hex",
+                "fc_bias": "fc_bias_int32.hex",
+                "conv1_acc_int32_expected": "conv1_acc_int32_expected.hex",
+                "conv1_requant_int8_expected": "conv1_requant_int8_expected.hex",
+                "conv1_relu_int8_expected": "conv1_relu_int8_expected.hex",
+                "conv2_acc_int32_expected": "conv2_acc_int32_expected.hex",
+                "conv2_requant_int8_expected": "conv2_requant_int8_expected.hex",
+                "conv2_relu_int8_expected": "conv2_relu_int8_expected.hex",
+                "gap_sum_int32_expected": "gap_sum_int32_expected.hex",
+                "gap_int8_expected": "gap_int8_expected.hex",
+                "fc_acc_int32_expected": "fc_acc_int32_expected.hex",
+                "logits_expected": "logits_expected.hex",
+                "requant_params": "requant_params.hex",
+            },
+        },
+        out_dir / "tiny_int8_top_manifest.json",
+    )
+    print(f"Exported tiny INT8 top vectors to {out_dir}")
+
+
+def _requantize_int8(acc: np.ndarray, multiplier: int, shift: int) -> np.ndarray:
+    """Saturated arithmetic-right-shift requantization, identical to RTL."""
+
+    multiplier = int(multiplier)
+    shift = int(shift)
+    scaled = acc.astype(np.int64) * np.int64(multiplier)
+    if shift > 0:
+        # Arithmetic right shift on numpy signed integers behaves as expected
+        shifted = scaled >> shift
+    else:
+        shifted = scaled
+    return np.clip(shifted, -128, 127).astype(np.int8)
 
 
 def build_manifest(

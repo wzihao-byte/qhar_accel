@@ -26,6 +26,7 @@ function Invoke-Logged {
 }
 
 Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_rtl_demo", "--out_dir", "tb/vectors") (Join-Path $LogDir "export_tiny_vectors.log")
+Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_int8_top", "--out_dir", "tb/vectors/tiny_int8_top") (Join-Path $LogDir "export_tiny_int8_top_vectors.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_mac_unit.vvp"), "rtl\mac_unit.v", "tb\verilog\tb_mac_unit.v") (Join-Path $LogDir "tb_mac_unit_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_mac_unit.vvp")) (Join-Path $LogDir "tb_mac_unit_sim.log")
@@ -50,3 +51,6 @@ Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_pointwise_conv1d.vvp")) (Join-Path
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_top.vvp"), "rtl\qhar_top.v", "tb\verilog\tb_qhar_top.v") (Join-Path $LogDir "tb_qhar_top_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_top.vvp")) (Join-Path $LogDir "tb_qhar_top_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp"), "rtl\qhar_tiny_int8_top.v", "tb\verilog\tb_qhar_tiny_int8_top.v") (Join-Path $LogDir "tb_qhar_tiny_int8_top_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp")) (Join-Path $LogDir "tb_qhar_tiny_int8_top_sim.log")
