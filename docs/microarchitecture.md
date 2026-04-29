@@ -237,7 +237,7 @@ after requantization). It writes the input, weights, biases, M and S
 constants, and expected per-layer INT8 tensors so the RTL test can be a
 bit-exact comparison rather than a numerical tolerance test.
 
-## Observable Synthesis Top
+## Observable Synthesis Tops
 
 `qhar_tiny_int8_top_synth` is a synthesis-only wrapper around
 `qhar_tiny_int8_top`. It adds an external configuration write path for input
@@ -253,6 +253,21 @@ which produced 324,339 LUTs, 4,486 FFs, 90 DSPs, and WNS of -88.750 ns on
 `xc7a35tcpg236-1` at a 10 ns target clock. The next microarchitecture step is
 to convert this into a multi-cycle controller that reuses a bounded number of
 MAC units before running implementation.
+
+The multi-cycle replacement is described in
+`docs/multicycle_tiny_int8_top.md`. It introduces `conv1d_engine_mc`,
+`requantize_pipe`, `relu_vec`, `gap_engine_mc`, `qhar_tiny_int8_top_mc`, and
+`qhar_tiny_int8_top_mc_synth`.
+
+The full-size multi-cycle synthesis run confirmed that the new observable top
+is not optimized away. `synth_design` completed for
+`qhar_tiny_int8_top_mc_synth` with `0 errors`, `0 critical warnings`, and
+`72 warnings`. The synthesis log reported 17 DSP48E1 cells, 723,646 FF
+primitives, 711,248 LUT primitives, and 310,730 MUXF7/MUXF8 cells. This shows
+that MAC reuse is present but the large packed memories still infer FF/MUX
+fabric. The next architecture revision should keep the multi-cycle FSM and
+replace large tensor arrays with BRAM/ROM-style storage and explicit read
+ports. Detailed evidence is recorded in `docs/synthesis_evidence.md`.
 
 ## Requantization Hook
 

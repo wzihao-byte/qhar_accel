@@ -63,6 +63,12 @@ reports/rtl_compare/*.log
 reports/rtl_compare/*.vvp
 reports/synthesis/*.dcp
 
+# Vivado generated state
+.Xil/
+**/.Xil/
+*.jou
+dfx_runtime.txt
+
 # Test vectors (large hex files)
 tb/vectors/*.hex
 tb/vectors/*.log

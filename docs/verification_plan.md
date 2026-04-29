@@ -10,8 +10,11 @@ Unit tests target individual RTL blocks with deterministic examples:
 - `tb_mac_unit.v` verifies signed INT8 multiply-add into an INT32 accumulator.
 - `tb_sat_int8.v` verifies signed INT32 to INT8 saturation at zero, in-range values, boundaries, and out-of-range values.
 - `tb_requantize.v` verifies signed INT32 multiplier-shift requantization followed by INT8 saturation.
+- `tb_requantize_pipe.v` verifies the four-stage pipelined version of the same requantization contract.
 - `tb_fc_engine.v` verifies a small fully connected layer with hand-computed outputs.
 - `tb_conv1d_engine.v` reads Python-exported tiny vectors and compares raw INT32 Conv1D outputs.
+- `tb_conv1d_engine_mc.v` verifies the multi-cycle reusable Conv1D engine and its channel-major flattening formulas.
+- `tb_gap_engine_mc.v` verifies multi-cycle global average pooling over signed INT8 activations.
 - `tb_depthwise_conv1d.v` verifies a tiny dilated depthwise Conv1D with hard-coded expected INT32 outputs.
 - `tb_pointwise_conv1d.v` verifies a tiny pointwise Conv1D channel-mixing layer with hard-coded expected INT32 outputs.
 
@@ -80,6 +83,19 @@ INT32 logits. Each comparison reports a mismatch count and a maximum absolute
 error so partial regressions can be located quickly. The test prints `PASS`
 when every intermediate matches, otherwise `FAIL` with the failing index.
 
+## Level 2.6: Multi-Cycle Tiny INT8 Top Integration Test
+
+`tb_qhar_tiny_int8_top_mc.v` verifies the synthesis-friendlier multi-cycle
+top. It reuses the existing tiny INT8 vector files, loads inputs, weights,
+biases, and requantization constants through the new `cfg_*` write path, and
+computes a testbench golden reference for the MC datapath.
+
+The test checks Conv1 and Conv2 INT32 accumulators, post-requant ReLU
+activations, GAP averages, GAP INT8 values, FC logits, and `class_out`. GAP in
+the MC datapath is `sum / T_LEN` followed by INT8 saturation before FC, so this
+test intentionally computes that expected value rather than reusing the older
+expanded-top GAP requantization file.
+
 ## Level 3: Golden Vector Tests
 
 The Python INT8 golden model is the reference for full model accuracy. It
@@ -105,8 +121,11 @@ The script runs the existing tests:
 tb_mac_unit
 tb_fc_engine
 tb_conv1d_engine
+tb_conv1d_engine_mc
+tb_gap_engine_mc
 tb_qhar_top
 tb_qhar_tiny_int8_top
+tb_qhar_tiny_int8_top_mc
 ```
 
 and the HWTcnCSI-support tests:
@@ -114,6 +133,7 @@ and the HWTcnCSI-support tests:
 ```text
 tb_sat_int8
 tb_requantize
+tb_requantize_pipe
 tb_depthwise_conv1d
 tb_pointwise_conv1d
 ```

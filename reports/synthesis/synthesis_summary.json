@@ -1,29 +1,29 @@
 {
   "parsed": {
-    "BRAM": "0",
-    "DSP": "90",
-    "FF": "4486",
-    "LUT": "324339",
-    "WNS": -88.75,
-    "estimated_fmax_mhz": 10.127,
+    "BRAM": null,
+    "DSP": null,
+    "FF": null,
+    "LUT": null,
+    "WNS": null,
+    "estimated_fmax_mhz": null,
     "target_clock_period_ns": 10.0
   },
   "report_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis",
   "row": {
-    "BRAM": "0",
-    "DSP": "90",
-    "FF": "4486",
-    "LUT": "324339",
-    "WNS": -88.75,
-    "estimated_fmax_mhz": 10.127,
-    "status": "ok",
-    "target_clock_period_ns": 10.0,
-    "top": "qhar_tiny_int8_top_synth"
+    "BRAM": "N/A",
+    "DSP": "N/A",
+    "FF": "N/A",
+    "LUT": "N/A",
+    "WNS": "N/A",
+    "estimated_fmax_mhz": "N/A",
+    "status": "synth_design completed; formal reports stopped",
+    "target_clock_period_ns": "10.0",
+    "top": "qhar_tiny_int8_top_mc_synth"
   },
-  "status": "ok",
-  "timing_present": true,
+  "status": "synth_design completed; formal reports stopped",
+  "timing_present": false,
   "timing_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\timing_summary.rpt",
-  "top": "qhar_tiny_int8_top_synth",
-  "utilization_present": true,
+  "top": "qhar_tiny_int8_top_mc_synth",
+  "utilization_present": false,
   "utilization_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\utilization.rpt"
 }

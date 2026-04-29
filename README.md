@@ -27,11 +27,12 @@ natural target for a small, fully verified INT8 accelerator.
 TinyCSIConvNet is the hardware-friendly baseline. It uses only Conv1D, ReLU,
 global average pooling, and a fully connected output layer; there is no
 recurrent state, no softmax attention, and no irregular memory access pattern.
-Concretely, the network applies a 32-channel Conv1D, ReLU, a 64-channel Conv1D,
-ReLU, global average pooling along the time axis, and a fully connected
-projection to seven activity classes. This keeps the first accelerator small
-enough that the full PyTorch-to-RTL path remains tractable, while preserving
-the operations that dominate larger CSI models.
+Concretely, the network maps 90 CSI input channels to 16 channels with a
+same-length `k=5` Conv1D, maps 16 channels to 32 channels with a same-length
+`k=3` Conv1D, applies global average pooling along the time axis, and projects
+the 32 pooled features to seven activity classes. This keeps the first
+accelerator small enough that the full PyTorch-to-RTL path remains tractable,
+while preserving the operations that dominate larger CSI models.
 
 HWTcnCSI keeps the same regular operation set but introduces dilated
 depthwise-separable Conv1D blocks to increase the temporal receptive field
@@ -75,14 +76,19 @@ expected for symmetric per-tensor quantization, and cleanly fit the
 
 The original integration top, `qhar_top.v`, instantiates a Conv1D engine, a
 fully connected engine, and a controller around a shared signed 8x8 MAC unit
-that produces an INT32 partial sum. The publication synthesis flow now targets
-`qhar_tiny_int8_top_synth`, a synthesis-only wrapper around
-`qhar_tiny_int8_top.v`. The core mirrors the quantized TinyCSIConvNet path
-with INT8 activations, INT32 accumulators, multiplier-shift requantization,
-ReLU, global average pooling, and FC logits. The synthesis wrapper adds a
-small external configuration write path plus observable `done`, `class_out`,
-`output_valid`, and final logit outputs, so Vivado must preserve the datapath
-instead of optimizing it into a trivial smoke-test netlist.
+that produces an INT32 partial sum. The first observable synthesis top,
+`qhar_tiny_int8_top_synth`, proved that the final logits and class output must
+be externally visible; otherwise Vivado can optimize the datapath into a
+trivial smoke-test netlist.
+
+The current hardware path adds a synthesis-friendlier multi-cycle top:
+`qhar_tiny_int8_top_mc_synth`. Its core sequences Conv1, requant/ReLU, Conv2,
+requant/ReLU, GAP, FC, and argmax with explicit FSM states and bounded MAC
+reuse. The arithmetic contract remains unchanged: INT8 activations and weights,
+INT32 bias and accumulation, and signed multiplier-shift requantization of the
+form `sat_int8((acc_int32 * M) >>> S)`. This top is still a research RTL
+milestone rather than a deployable FPGA accelerator, but it now gives real
+synthesis evidence for the full TinyCSIConvNet tensor shape.
 
 ![MAC budget per layer](reports/figures/14_mac_breakdown.png)
 
@@ -204,8 +210,12 @@ deterministic test vectors.*
 | `conv1d_engine` | tiny Python-exported Conv1D vector | 0 | 0 | PASS |
 | `depthwise_conv1d` | same-length depthwise Conv1D vector | 0 | 0 | PASS |
 | `pointwise_conv1d` | 1x1 channel-mixing Conv1D vector | 0 | 0 | PASS |
+| `requantize_pipe` | 4-stage signed requantization pipeline | 0 | 0 | PASS |
+| `conv1d_engine_mc` | multi-cycle MAC-reuse Conv1D engine | 0 | 0 | PASS |
+| `gap_engine_mc` | multi-cycle average-over-time GAP engine | 0 | 0 | PASS |
 | `qhar_top` | Conv1D/ReLU/GAP/FC integration vector | 0 | 0 | PASS |
 | `qhar_tiny_int8_top` | full tiny INT8 Conv/ReLU/Conv/ReLU/GAP/FC datapath | 0 | 0 | PASS |
+| `qhar_tiny_int8_top_mc` | multi-cycle INT8 TinyCSIConvNet datapath | 0 | 0 | PASS |
 
 The Icarus workflow additionally exercises `tb_sat_int8`, `tb_requantize`,
 `tb_depthwise_conv1d`, and `tb_pointwise_conv1d` for the HWTcnCSI arithmetic
@@ -318,37 +328,74 @@ powershell -ExecutionPolicy Bypass -File scripts/run_vivado_synth.ps1
 The wrapper checks for `vivado` on `PATH`, then falls back to the local
 Vivado 2025.2 install path if needed. It creates `reports/synthesis/`, runs
 `vivado -mode batch -source scripts/run_vivado_synth.tcl`, captures the full
-console log to `reports/synthesis/vivado_synth.log`, and invokes the parser.
-The Tcl flow is board-agnostic by default and targets
-`qhar_tiny_int8_top_synth`; use `-Top`, `-Part`, and `-ClockPeriodNs` on the
-PowerShell wrapper to override those values.
+console log to `reports/synthesis/vivado_synth.log`, and invokes the parser
+when formal reports are available. The Tcl flow is board-agnostic by default
+and now targets `qhar_tiny_int8_top_mc_synth`; use `-Top`, `-Part`, and
+`-ClockPeriodNs` on the PowerShell wrapper to override those values.
 
-Synthesis outputs are:
+The latest full-size run targeted `qhar_tiny_int8_top_mc_synth` on
+`xc7a35tcpg236-1` with a 10 ns clock. `synth_design` completed successfully
+with `0 errors`, `0 critical warnings`, and `72 warnings`. The run was stopped
+after `synth_design` finished and Vivado spent a long time preparing the very
+large synthesized netlist for post-synthesis reporting. Therefore the formal
+`report_utilization` and `report_timing_summary` files are intentionally not
+present for this run. The synthesis log itself is still enough to support the
+main engineering conclusion.
 
-```text
-reports/synthesis/utilization.rpt
-reports/synthesis/timing_summary.rpt
-reports/synthesis/qhar_tiny_int8_top_synth.dcp
-reports/synthesis/vivado_synth.log
-reports/synthesis/synthesis_summary.csv
-reports/synthesis/synthesis_summary.md
-reports/synthesis/synthesis_summary.json
-```
+![Full-size multi-cycle synthesis evidence](reports/figures/15_fullsize_mc_synthesis_evidence.svg)
 
-The current parsed summary is:
+*Figure 8. Full-size multi-cycle synthesis evidence from the Vivado synthesis
+log. The datapath is preserved, but the current internal-memory style maps
+large activation and weight storage into FF/MUX fabric, making the design far
+larger than the Artix-7 35T target.*
 
-| Top | LUT | FF | DSP | BRAM | WNS | Estimated Fmax | Status |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `qhar_tiny_int8_top_synth` | 324,339 | 4,486 | 90 | 0 | -88.750 ns | 10.127 MHz | ok |
+| Evidence item | Value | Interpretation |
+| --- | ---: | --- |
+| `synth_design` elapsed time | 2:20:57 | Full synthesis completed before reporting was stopped |
+| Peak Vivado memory | 17.05 GB | Large synthesized netlist and heavy optimization |
+| Top-level cell area | 1,747,513 cells | Full datapath preserved, not a smoke test |
+| LUT primitives | 711,248 | About 34.2x a 20,800-LUT 35T budget |
+| FF primitives | 723,646 | About 17.4x a 41,600-FF 35T budget |
+| DSP48E1 | 17 | About 18.9% of the 90-DSP 35T budget |
+| MUXF7 + MUXF8 | 310,730 | Symptom of large register-array selection networks |
 
-This is now real synthesis evidence rather than the earlier 1-LUT/1-FF smoke
-test. The final logits and class output are externally observable, and the
-datapath is preserved. The result is intentionally not presented as an
-implementation-ready accelerator: the current tiny top computes too much
-combinational work in one cycle, consumes all 90 DSPs on `xc7a35tcpg236-1`,
-far exceeds available LUTs, and misses a 10 ns clock by 88.750 ns. The next
-hardware step is therefore a multi-cycle, MAC-reused synthesis top, not
-place-and-route.
+The result is persuasive for a personal research project because it proves the
+important milestone: an observable, full-size, multi-cycle INT8 top can be
+elaborated and synthesized without being optimized away. It also gives a
+quantitative diagnosis of why the current architecture is not yet
+implementation-ready. The problem is no longer missing observability; it is
+the storage architecture. Large packed activation, weight, and intermediate
+arrays are being inferred as registers and muxes instead of BRAM/ROM-style
+read-port memories.
+
+The expected compute latency of the multi-cycle controller is now explicit.
+With `PAR_MAC=4`, `T=250`, `C_IN=90`, `C1=16`, `C2=32`, `K1=5`, `K2=3`, and
+`NUM_CLASSES=7`, the main inference work is approximately:
+
+| Stage | Approximate cycles |
+| --- | ---: |
+| Conv1 MAC reuse: `16 * 250 * ceil((90 * 5) / 4)` | 452,000 |
+| Conv1 requant/ReLU stream | 4,004 |
+| Conv2 MAC reuse: `32 * 250 * ceil((16 * 3) / 4)` | 96,000 |
+| Conv2 requant/ReLU stream | 8,004 |
+| GAP: `32 * 250` | 8,000 |
+| FC: `7 * 32` | 224 |
+| Total, excluding configuration writes and small FSM overhead | about 568k |
+
+This is an intentional latency-for-area tradeoff compared with a monolithic
+parallel datapath. The current full-size result shows that MAC reuse alone is
+not enough: the next RTL revision must also change memory inference.
+
+### Difficulty Log From This Run
+
+This synthesis experiment exposed several practical issues worth recording:
+
+| Issue | What happened | Engineering takeaway |
+| --- | --- | --- |
+| Unobservable top risk | Earlier top-level synthesis could collapse into a near-empty smoke test when final logits were not externally observable. | Always synthesize an observable wrapper with `done`, `output_valid`, `class_out`, and final logits. |
+| Full-size memory explosion | The MC top preserved computation, but packed internal arrays mapped to hundreds of thousands of FFs and muxes. | Replace large internal arrays with BRAM/ROM-style memories and narrow read/write ports. |
+| Vivado runtime opacity | Vivado spawned worker processes and spent a long time inside cross-boundary optimization and post-synth netlist preparation. | Treat `synth_design` logs as first-class evidence; do not wait indefinitely for reporting when the netlist is already clearly infeasible. |
+| Formal timing report had low marginal value | Because LUT/FF pressure was already tens of times above the target budget, WNS/Fmax would not change the architectural conclusion. | Stop before more heavy reporting when the synthesis log already answers the experiment question. |
 
 ## 11. Reproducing the Workflow
 
@@ -367,33 +414,40 @@ is invoked with `scripts/run_vivado_synth.ps1`.
 
 ## 12. Limitations
 
-The first version uses a tiny model and a small RTL demonstration path. There
-is no physical FPGA board or live CSI capture pipeline. Vivado synthesis has
-now run on an observable top, but the result is a correctness/evidence
-milestone, not a timing-closed or area-feasible implementation. The reported
-synthetic-dataset accuracy of 1.0000 reflects only the synthetic debug split
-and is not a real-world claim. RTL simulation checks selected vectors; full
-accuracy is checked in the Python INT8 golden model. GRU, LSTM, Transformer,
-Mamba, attention, and point-cloud graph models are out of scope for this first
+The first version uses a tiny model and a research RTL demonstration path.
+There is no physical FPGA board or live CSI capture pipeline. Vivado synthesis
+has now run through `synth_design` on an observable full-size multi-cycle top,
+but the result is a correctness/evidence milestone, not a timing-closed or
+area-feasible implementation. The formal post-synthesis utilization and timing
+reports were not generated for the latest full-size run because the synthesis
+log already showed an infeasible FF/LUT footprint and the remaining reporting
+step was consuming substantial compute. The reported synthetic-dataset
+accuracy of 1.0000 reflects only the synthetic debug split and is not a
+real-world claim. RTL simulation checks selected vectors; full accuracy is
+checked in the Python INT8 golden model. GRU, LSTM, Transformer, Mamba,
+attention, and point-cloud graph models are out of scope for this first
 accelerator.
 
 ## 13. Next Milestones
 
-The next hardware step is to replace the one-cycle expanded synthesis top with
-a multi-cycle datapath that reuses a bounded number of MACs, then rerun
-`synth_design`, `report_utilization`, and `report_timing_summary`. Only after
-the synthesis utilization fits the target device and timing is plausible should
-the project move to `opt_design`, `place_design`, and `route_design`. Software
-next steps are to improve UT-HAR robustness through repeated runs or
-cross-validation, add quantization-aware training, explore INT4 and
-mixed-precision quantization, and prepare a path toward FPGA deployment with
-live or replayed CSI streams.
+The next hardware step is to keep the multi-cycle controller but replace
+large register-array memories with BRAM/ROM-friendly storage and explicit
+read-port scheduling. After that change, rerun `synth_design`,
+`report_utilization`, and `report_timing_summary`. Only after synthesis
+utilization fits the target device and timing is plausible should the project
+move to `opt_design`, `place_design`, and `route_design`. Software next steps
+are to improve UT-HAR robustness through repeated runs or cross-validation,
+add quantization-aware training, explore INT4 and mixed-precision
+quantization, and prepare a path toward FPGA deployment with live or replayed
+CSI streams.
 
 ## 14. Documentation
 
 Detailed design notes are split across `docs/model_design.md` (architecture
 and hardware rationale), `docs/quantization.md` (FP32, INT8 PTQ, bias scaling,
 and requantization), `docs/microarchitecture.md` (RTL datapath and
-module-level dataflow), `docs/verification_plan.md` (unit, integration, and
-golden-vector verification), and `docs/final_report.md` (formal project
-report).
+module-level dataflow), `docs/multicycle_tiny_int8_top.md` (the new
+multi-cycle MAC-reuse synthesis top), `docs/synthesis_evidence.md` (latest
+Vivado synthesis evidence and resource diagnosis), `docs/verification_plan.md`
+(unit, integration, and golden-vector verification), and
+`docs/final_report.md` (formal project report).

@@ -31,10 +31,11 @@ named `qhar`, Python `3.10.20`, and PyTorch CPU `2.11.0+cpu`
 and `vvp 12.0`.
 
 Vivado 2025.2 is installed under `D:\2025.2\Vivado\bin`. The synthesis script
-has been run for `qhar_tiny_int8_top_synth`, and reports are available under
-`reports/synthesis/`. This top exposes final logits and class output, so the
-reported utilization reflects a preserved INT8 datapath rather than the earlier
-trivial smoke-test netlist.
+has been run for `qhar_tiny_int8_top_mc_synth`. `synth_design` completed for
+the full-size multi-cycle top, proving that the observable final logits and
+class output preserve the real INT8 datapath. Formal post-synthesis
+utilization and timing reports were intentionally not generated for the latest
+run because the synthesis log already showed an infeasible FF/LUT footprint.
 
 ## Related Model Choice
 
@@ -367,41 +368,42 @@ vectors; they are not full-dataset RTL accuracy tests.
 ## Synthesis
 
 The repository includes a board-agnostic Vivado synthesis workflow so that the
-RTL structure can be integrated into a standard FPGA tool flow. The default
-synthesis top is `qhar_tiny_int8_top_synth`, a synthesis-only observable
-wrapper around the bit-exact INT8 TinyCSIConvNet RTL validated by
-`tb_qhar_tiny_int8_top`. The wrapper adds a small external configuration write
-path and exposes `done`, `output_valid`, `class_out`, and three final logits so
-Vivado cannot remove the real datapath as unobservable logic. The current RTL
-is synthesis-aware but not yet optimized for area, throughput, or timing
-closure.
+RTL structure can be integrated into a standard FPGA tool flow. The current
+default synthesis top is `qhar_tiny_int8_top_mc_synth`, a synthesis-only
+observable wrapper around the full-size multi-cycle INT8 TinyCSIConvNet RTL.
+The wrapper exposes `done`, `output_valid`, `class_out`, and three final logits
+so Vivado must preserve the real datapath instead of reducing the design to an
+unobservable smoke test.
 
 On the current machine, Vivado 2025.2 is installed under
-`D:\2025.2\Vivado\bin`. The synthesis workflow has been run for the default
-top and generated:
+`D:\2025.2\Vivado\bin`. The latest full-size run targeted
+`xc7a35tcpg236-1` with a 10 ns clock. `synth_design` completed with `0 errors`,
+`0 critical warnings`, and `72 warnings`. Runtime was 2:20:57 elapsed with a
+17.05 GB peak memory footprint.
 
-```text
-reports/synthesis/utilization.rpt
-reports/synthesis/timing_summary.rpt
-reports/synthesis/qhar_tiny_int8_top_synth.dcp
-reports/synthesis/vivado_synth.log
-reports/synthesis/synthesis_summary.csv
-reports/synthesis/synthesis_summary.md
-reports/synthesis/synthesis_summary.json
-```
+The run was stopped after `synth_design` because Vivado spent a long time
+preparing the very large synthesized netlist for post-synthesis logic
+optimization and reporting. Formal `report_utilization` and
+`report_timing_summary` files were therefore not generated for this run. This
+does not weaken the current architectural conclusion, because the synthesis log
+already shows that the datapath is preserved and that the present storage
+structure is far beyond the Artix-7 35T resource scale.
 
-| Top | LUT | FF | DSP | BRAM | WNS | Estimated Fmax | Status |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `qhar_tiny_int8_top_synth` | 324,339 | 4,486 | 90 | 0 | -88.750 ns | 10.127 MHz | ok |
+| Evidence item | Value | Interpretation |
+| --- | ---: | --- |
+| Top-level cell area | 1,747,513 cells | Full datapath preserved |
+| LUT primitives | 711,248 | About 34.2x a 20,800-LUT 35T budget |
+| FF primitives | 723,646 | About 17.4x a 41,600-FF 35T budget |
+| DSP48E1 | 17 | About 18.9% of the 90-DSP 35T budget |
+| MUXF7 + MUXF8 | 310,730 | Large register-array selection fabric |
 
 This should be interpreted as real synthesis evidence, not as a final
-accelerator implementation. The earlier `qhar_tiny_int8_top` synthesis result
-collapsed to a 1-LUT/1-FF smoke test because the datapath was not externally
-observable. The new synthesis top preserves the datapath, but it also shows why
-implementation should not be run yet: the design overuses the Artix-7 target
-device, consumes all available DSPs, and misses the 10 ns target clock by
-88.750 ns. The next RTL milestone is a multi-cycle architecture with bounded
-MAC reuse and explicit control, followed by another synthesis-only report.
+accelerator implementation. The previous expanded observable top proved that
+observability was required, but it still performed too much combinational work.
+The multi-cycle top proves bounded MAC reuse and exposes the next bottleneck:
+large activation, weight, and intermediate arrays are inferred as FF/MUX fabric
+instead of BRAM/ROM-style storage. The next RTL milestone is therefore a
+storage refactor with explicit read-port memories, not place-and-route.
 
 The synthesis workflow is
 
@@ -412,23 +414,20 @@ powershell -ExecutionPolicy Bypass -File scripts/run_vivado_synth.ps1
 The wrapper checks for `vivado` on `PATH`, runs
 `vivado -mode batch -source scripts/run_vivado_synth.tcl`, captures the
 console log to `reports/synthesis/vivado_synth.log`, and invokes
-`python -m python.parse_vivado_reports --top qhar_tiny_int8_top_synth` to write
-`reports/synthesis/synthesis_summary.{csv,md,json}` with the columns
-`top, LUT, FF, DSP, BRAM, WNS, target_clock_period_ns,
-estimated_fmax_mhz, status`. `estimated_fmax_mhz` is computed as
-`1000 / (target_period_ns - WNS)` and is reported only when both numbers
-are available and produce a positive achieved period. When reports are
-missing or malformed, the parser emits `N/A` and a descriptive `status`
-field instead of fabricating numbers.
+`python -m python.parse_vivado_reports --top qhar_tiny_int8_top_mc_synth` to
+write `reports/synthesis/synthesis_summary.{csv,md,json}` when formal
+utilization and timing reports exist. When those reports are missing or
+malformed, the parser emits `N/A` and a descriptive `status` field instead of
+fabricating numbers.
 
 ## Limitations
 
-The first project version uses a tiny model and a tiny integrated RTL
-demonstration. It does not include physical FPGA deployment, live CSI capture,
-or board-level I/O. The RTL does not implement GRU, Transformer, Mamba,
-attention softmax, or point-cloud graph operations. Requantization is documented
-and exported but only partially hooked into RTL because the initial priority is
-INT32 layer-wise arithmetic correctness.
+The first project version uses a tiny model and a research RTL demonstration.
+It does not include physical FPGA deployment, live CSI capture, or board-level
+I/O. The RTL does not implement GRU, Transformer, Mamba, attention softmax, or
+point-cloud graph operations. Requantization is documented, exported, and
+verified in the INT8 TinyCSIConvNet path, but the full-size synthesis result is
+still a diagnostic milestone rather than a timing-closed FPGA accelerator.
 
 The reported synthetic `1.0000` validation macro-F1, `1.0000` test accuracy,
 and `1.0000` test macro-F1 are from the synthetic CSI debug dataset only. The
@@ -447,11 +446,10 @@ The current UT-HAR comparison flow produces FP32 metrics under
 `reports/accuracy/ut_har_tiny_csi_cnn_fp32/` and INT8 comparison artifacts under
 `reports/quantization/ut_har_tiny_csi_cnn_int8/`.
 
-The hardware-tool milestone of running synthesis and extracting LUT, FF, DSP,
-BRAM, WNS, and estimated Fmax has been completed for the observable top. The
-next hardware milestone is replacing the one-cycle expanded datapath with a
-multi-cycle MAC-reused top, then rerunning synthesis before attempting
-implementation.
+The hardware-tool milestone of proving a non-empty observable full-size
+synthesis top has been completed. The next hardware milestone is replacing
+large packed internal arrays with BRAM/ROM-friendly memories and explicit read
+ports, then rerunning synthesis before attempting implementation.
 
 Future engineering work includes adding depthwise separable Conv1D
 acceleration, quantization-aware training, INT4 and mixed-precision exploration,

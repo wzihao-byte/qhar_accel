@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520" role="img" aria-labelledby="title desc">
+  <title id="title">Full-size multi-cycle synthesis evidence</title>
+  <desc id="desc">Vivado synth_design evidence for qhar_tiny_int8_top_mc_synth showing LUT and FF over-target scale and preserved datapath.</desc>
+  <rect width="920" height="520" fill="#ffffff"/>
+  <text x="40" y="54" font-family="Segoe UI, Arial, sans-serif" font-size="26" font-weight="700" fill="#172033">Full-size MC synthesis evidence</text>
+  <text x="40" y="86" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#4b5563">Vivado 2025.2, top: qhar_tiny_int8_top_mc_synth, part: xc7a35tcpg236-1, target clock: 10 ns</text>
+
+  <rect x="40" y="118" width="840" height="92" rx="6" fill="#f5f7fb" stroke="#d8dee9"/>
+  <text x="62" y="148" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">synth_design completed</text>
+  <text x="62" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#374151">0 errors, 0 critical warnings, 72 warnings</text>
+  <text x="330" y="148" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Runtime</text>
+  <text x="330" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#374151">elapsed 2:20:57, peak memory 17.05 GB</text>
+  <text x="610" y="148" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172033">Datapath preserved</text>
+  <text x="610" y="174" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#374151">top-level area: 1,747,513 cells</text>
+
+  <text x="40" y="250" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#172033">Resource pressure against Artix-7 35T scale</text>
+  <text x="40" y="274" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#6b7280">LUT and FF bars are capped visually; labels show the real over-target ratio.</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="14">
+    <text x="40" y="318" fill="#172033" font-weight="700">LUT primitives</text>
+    <rect x="190" y="300" width="520" height="24" rx="4" fill="#b91c1c"/>
+    <text x="724" y="318" fill="#172033">711,248 / 20,800 = 34.2x</text>
+
+    <text x="40" y="362" fill="#172033" font-weight="700">FF primitives</text>
+    <rect x="190" y="344" width="520" height="24" rx="4" fill="#dc6803"/>
+    <text x="724" y="362" fill="#172033">723,646 / 41,600 = 17.4x</text>
+
+    <text x="40" y="406" fill="#172033" font-weight="700">DSP48E1</text>
+    <rect x="190" y="388" width="98" height="24" rx="4" fill="#047857"/>
+    <rect x="288" y="388" width="422" height="24" rx="4" fill="#d1fae5"/>
+    <text x="724" y="406" fill="#172033">17 / 90 = 18.9%</text>
+
+    <text x="40" y="450" fill="#172033" font-weight="700">MUXF7 + MUXF8</text>
+    <rect x="190" y="432" width="430" height="24" rx="4" fill="#7c3aed"/>
+    <text x="724" y="450" fill="#172033">310,730 mux cells</text>
+  </g>
+
+  <text x="40" y="492" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#4b5563">Conclusion: MAC reuse is present, but large internal arrays still infer FF/MUX fabric. Next revision should use BRAM/ROM read-port memories.</text>
+</svg>

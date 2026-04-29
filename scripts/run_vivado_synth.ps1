@@ -1,6 +1,6 @@
 param(
     [string]$Part = "",
-    [string]$Top = "qhar_tiny_int8_top_synth",
+    [string]$Top = "qhar_tiny_int8_top_mc_synth",
     [double]$ClockPeriodNs = 10.0,
     [switch]$SkipParse
 )

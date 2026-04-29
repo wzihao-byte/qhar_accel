@@ -2,7 +2,7 @@
 #
 # Usage:
 #   vivado -mode batch -source scripts/run_vivado_synth.tcl
-#   vivado -mode batch -source scripts/run_vivado_synth.tcl -tclargs TOP=qhar_tiny_int8_top_synth PART=xc7a35tcpg236-1 CLOCK_PERIOD_NS=10.0
+#   vivado -mode batch -source scripts/run_vivado_synth.tcl -tclargs TOP=qhar_tiny_int8_top_mc_synth PART=xc7a35tcpg236-1 CLOCK_PERIOD_NS=10.0
 #
 # This script is intentionally board-agnostic. Override PART/TOP/CLOCK_PERIOD_NS
 # with -tclargs or by setting Tcl variables before sourcing the script.
@@ -23,7 +23,7 @@ if {![info exists PART]} {
     set PART "xc7a35tcpg236-1"
 }
 if {![info exists TOP]} {
-    set TOP "qhar_tiny_int8_top_synth"
+    set TOP "qhar_tiny_int8_top_mc_synth"
 }
 if {![info exists CLOCK_PERIOD_NS]} {
     set CLOCK_PERIOD_NS "10.0"
@@ -37,11 +37,17 @@ set rtl_files [list \
     [file join $rtl_dir "fc_engine.v"] \
     [file join $rtl_dir "sat_int8.v"] \
     [file join $rtl_dir "requantize.v"] \
+    [file join $rtl_dir "requantize_pipe.v"] \
+    [file join $rtl_dir "relu_vec.v"] \
+    [file join $rtl_dir "gap_engine_mc.v"] \
+    [file join $rtl_dir "conv1d_engine_mc.v"] \
     [file join $rtl_dir "depthwise_conv1d.v"] \
     [file join $rtl_dir "pointwise_conv1d.v"] \
     [file join $rtl_dir "qhar_top.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top_synth.v"] \
+    [file join $rtl_dir "qhar_tiny_int8_top_mc.v"] \
+    [file join $rtl_dir "qhar_tiny_int8_top_mc_synth.v"] \
 ]
 
 puts "Reading RTL from $rtl_dir"

@@ -37,11 +37,20 @@ Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_sat_int8.vvp")) (Join-Path $LogDir
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_requantize.vvp"), "rtl\requantize.v", "tb\verilog\tb_requantize.v") (Join-Path $LogDir "tb_requantize_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_requantize.vvp")) (Join-Path $LogDir "tb_requantize_sim.log")
 
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_requantize_pipe.vvp"), "rtl\requantize_pipe.v", "tb\verilog\tb_requantize_pipe.v") (Join-Path $LogDir "tb_requantize_pipe_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_requantize_pipe.vvp")) (Join-Path $LogDir "tb_requantize_pipe_sim.log")
+
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_fc_engine.vvp"), "rtl\fc_engine.v", "tb\verilog\tb_fc_engine.v") (Join-Path $LogDir "tb_fc_engine_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_fc_engine.vvp")) (Join-Path $LogDir "tb_fc_engine_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine.vvp"), "rtl\qhar_top.v", "tb\verilog\tb_conv1d_engine.v") (Join-Path $LogDir "tb_conv1d_engine_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_conv1d_engine.vvp")) (Join-Path $LogDir "tb_conv1d_engine_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc.vvp"), "rtl\conv1d_engine_mc.v", "tb\verilog\tb_conv1d_engine_mc.v") (Join-Path $LogDir "tb_conv1d_engine_mc_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_conv1d_engine_mc.vvp")) (Join-Path $LogDir "tb_conv1d_engine_mc_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_gap_engine_mc.vvp"), "rtl\gap_engine_mc.v", "tb\verilog\tb_gap_engine_mc.v") (Join-Path $LogDir "tb_gap_engine_mc_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_gap_engine_mc.vvp")) (Join-Path $LogDir "tb_gap_engine_mc_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_depthwise_conv1d.vvp"), "rtl\depthwise_conv1d.v", "tb\verilog\tb_depthwise_conv1d.v") (Join-Path $LogDir "tb_depthwise_conv1d_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_depthwise_conv1d.vvp")) (Join-Path $LogDir "tb_depthwise_conv1d_sim.log")
@@ -54,3 +63,16 @@ Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_top.vvp")) (Join-Path $LogDir
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp"), "rtl\qhar_tiny_int8_top.v", "tb\verilog\tb_qhar_tiny_int8_top.v") (Join-Path $LogDir "tb_qhar_tiny_int8_top_compile.log")
 Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp")) (Join-Path $LogDir "tb_qhar_tiny_int8_top_sim.log")
+
+Invoke-Logged $Iverilog @(
+    "-g2012", "-I", "rtl",
+    "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp"),
+    "rtl\conv1d_engine_mc.v",
+    "rtl\requantize_pipe.v",
+    "rtl\relu_vec.v",
+    "rtl\gap_engine_mc.v",
+    "rtl\fc_engine.v",
+    "rtl\qhar_tiny_int8_top_mc.v",
+    "tb\verilog\tb_qhar_tiny_int8_top_mc.v"
+) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_compile.log")
+Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp")) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_sim.log")

@@ -1,2 +1,2 @@
 top,LUT,FF,DSP,BRAM,WNS,target_clock_period_ns,estimated_fmax_mhz,status
-qhar_tiny_int8_top_synth,324339,4486,90,0,-88.75,10.0,10.127,ok
+qhar_tiny_int8_top_mc_synth,N/A,N/A,N/A,N/A,N/A,10.0,N/A,synth_design completed; formal reports stopped
