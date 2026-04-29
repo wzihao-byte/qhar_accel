@@ -41,13 +41,30 @@ module qhar_tiny_int8_top #(
     input  wire clk,
     input  wire rst,
     input  wire start,
-    output reg  done
+    input  wire cfg_we,
+    input  wire [2:0] cfg_target,
+    input  wire [7:0] cfg_addr,
+    input  wire signed [ACC_WIDTH-1:0] cfg_wdata,
+    output reg  done,
+    output wire output_valid,
+    output wire [2:0] class_out,
+    output wire signed [ACC_WIDTH-1:0] logit0_out,
+    output wire signed [ACC_WIDTH-1:0] logit1_out,
+    output wire signed [ACC_WIDTH-1:0] logit2_out
 );
 
     localparam PAD1 = K1 / 2;
     localparam PAD2 = K2 / 2;
     localparam signed [(2*ACC_WIDTH)-1:0] INT8_MAX_WIDE = 127;
     localparam signed [(2*ACC_WIDTH)-1:0] INT8_MIN_WIDE = -128;
+    localparam [2:0] CFG_INPUT      = 3'd0;
+    localparam [2:0] CFG_CONV1_W    = 3'd1;
+    localparam [2:0] CFG_CONV1_B    = 3'd2;
+    localparam [2:0] CFG_CONV2_W    = 3'd3;
+    localparam [2:0] CFG_CONV2_B    = 3'd4;
+    localparam [2:0] CFG_FC_W       = 3'd5;
+    localparam [2:0] CFG_FC_B       = 3'd6;
+    localparam [2:0] CFG_REQUANT    = 3'd7;
 
     // Inputs and weights (all signed INT8)
     reg signed [DATA_WIDTH-1:0] input_mem        [0:(C_IN*T_IN)-1];
@@ -89,6 +106,14 @@ module qhar_tiny_int8_top #(
     reg signed [(2*ACC_WIDTH)-1:0]        shifted_tmp;
     reg signed [DATA_WIDTH-1:0]           sat_tmp;
     reg signed [ACC_WIDTH-1:0]            gap_acc;
+
+    assign output_valid = done;
+    assign logit0_out = output_mem[0];
+    assign logit1_out = output_mem[1];
+    assign logit2_out = output_mem[2];
+    assign class_out =
+        ((output_mem[0] >= output_mem[1]) && (output_mem[0] >= output_mem[2])) ? 3'd0 :
+        ((output_mem[1] >= output_mem[2]) ? 3'd1 : 3'd2);
 
     // Apply (acc * M) >>> S, saturate to INT8
     function automatic signed [DATA_WIDTH-1:0] requant_acc_to_int8;
@@ -142,6 +167,60 @@ module qhar_tiny_int8_top #(
                 output_mem[clear_idx] <= {ACC_WIDTH{1'b0}};
             end
         end else begin
+            if (cfg_we) begin
+                case (cfg_target)
+                    CFG_INPUT: begin
+                        if (cfg_addr < C_IN*T_IN) begin
+                            input_mem[cfg_addr] <= cfg_wdata[DATA_WIDTH-1:0];
+                        end
+                    end
+                    CFG_CONV1_W: begin
+                        if (cfg_addr < C1*C_IN*K1) begin
+                            conv1_weight_mem[cfg_addr] <= cfg_wdata[DATA_WIDTH-1:0];
+                        end
+                    end
+                    CFG_CONV1_B: begin
+                        if (cfg_addr < C1) begin
+                            conv1_bias_mem[cfg_addr] <= cfg_wdata;
+                        end
+                    end
+                    CFG_CONV2_W: begin
+                        if (cfg_addr < C2*C1*K2) begin
+                            conv2_weight_mem[cfg_addr] <= cfg_wdata[DATA_WIDTH-1:0];
+                        end
+                    end
+                    CFG_CONV2_B: begin
+                        if (cfg_addr < C2) begin
+                            conv2_bias_mem[cfg_addr] <= cfg_wdata;
+                        end
+                    end
+                    CFG_FC_W: begin
+                        if (cfg_addr < NUM_CLASSES*C2) begin
+                            fc_weight_mem[cfg_addr] <= cfg_wdata[DATA_WIDTH-1:0];
+                        end
+                    end
+                    CFG_FC_B: begin
+                        if (cfg_addr < NUM_CLASSES) begin
+                            fc_bias_mem[cfg_addr] <= cfg_wdata;
+                        end
+                    end
+                    CFG_REQUANT: begin
+                        case (cfg_addr[2:0])
+                            3'd0: conv1_requant_m <= cfg_wdata;
+                            3'd1: conv1_requant_s <= cfg_wdata[7:0];
+                            3'd2: conv2_requant_m <= cfg_wdata;
+                            3'd3: conv2_requant_s <= cfg_wdata[7:0];
+                            3'd4: gap_requant_m <= cfg_wdata;
+                            3'd5: gap_requant_s <= cfg_wdata[7:0];
+                            3'd6: fc_requant_m <= cfg_wdata;
+                            3'd7: fc_requant_s <= cfg_wdata[7:0];
+                            default: ;
+                        endcase
+                    end
+                    default: ;
+                endcase
+            end
+
             if (start && !done) begin
                 // ----- Conv1: INT8 -> INT32 -> requant -> INT8 -> ReLU -----
                 for (out_ch = 0; out_ch < C1; out_ch = out_ch + 1) begin

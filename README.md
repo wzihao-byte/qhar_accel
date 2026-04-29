@@ -6,7 +6,7 @@ Q-HAR-Accel is an end-to-end, no-hardware-required workflow that takes a WiFi
 Channel State Information (CSI) human activity recognition (HAR) model from
 FP32 PyTorch training, through INT8 post-training quantization (PTQ) and a
 fixed-point golden model, to Verilog RTL implementation, simulation
-verification, and Vivado synthesis preparation. The baseline model,
+verification, and Vivado synthesis evidence. The baseline model,
 TinyCSIConvNet, is intentionally small and regular so that the full path from
 software to bit-accurate hardware can be reproduced on a Windows laptop without
 an FPGA board. A second model, HWTcnCSI, extends the same workflow with dilated
@@ -44,7 +44,7 @@ TinyCSIConvNet and HWTcnCSI.
 The pipeline is linear: dataset preparation, FP32 training, INT8
 post-training quantization, fixed-point golden inference, test vector export,
 Verilog RTL implementation, simulation verification with Icarus Verilog, and
-Vivado synthesis preparation. The default dataset is a deterministic synthetic
+Vivado synthesis reporting. The default dataset is a deterministic synthetic
 CSI debug set, which lets the entire workflow run end-to-end on any Windows
 laptop. Real UT-HAR files are placed under `data/UT_HAR/` for accuracy-relevant
 experiments. Synthetic and UT-HAR results answer different questions and
@@ -73,13 +73,16 @@ expected for symmetric per-tensor quantization, and cleanly fit the
 
 ## 5. Hardware Architecture
 
-The accelerator top, `qhar_top.v`, instantiates a Conv1D engine, a fully
-connected engine, and a controller around a shared signed 8x8 MAC unit that
-produces an INT32 partial sum. Multi-cycle accumulation with bias addition
-feeds either a ReLU stage or the global average pooling stage, and the
-fully connected engine produces INT32 logits as the final output.
-All arithmetic is fixed point, scaling is symmetric per tensor, and the model
-is roughly four times smaller than the FP32 reference.
+The original integration top, `qhar_top.v`, instantiates a Conv1D engine, a
+fully connected engine, and a controller around a shared signed 8x8 MAC unit
+that produces an INT32 partial sum. The publication synthesis flow now targets
+`qhar_tiny_int8_top_synth`, a synthesis-only wrapper around
+`qhar_tiny_int8_top.v`. The core mirrors the quantized TinyCSIConvNet path
+with INT8 activations, INT32 accumulators, multiplier-shift requantization,
+ReLU, global average pooling, and FC logits. The synthesis wrapper adds a
+small external configuration write path plus observable `done`, `class_out`,
+`output_valid`, and final logit outputs, so Vivado must preserve the datapath
+instead of optimizing it into a trivial smoke-test netlist.
 
 ![MAC budget per layer](reports/figures/14_mac_breakdown.png)
 
@@ -262,19 +265,92 @@ estimated MACs.
 | HWTcnCSI | FP32 | 0.8800 | 0.8474 | 21,111 | 5.09M | N/A | N/A |
 | HWTcnCSI | INT8 | 0.8820 | 0.8519 | 21,111 | 5.09M | 0.9820 | 0.3269 |
 
-## 9. Synthesis Status
+## 9. Multi-seed UT-HAR Evaluation
 
-Vivado is not installed on the current machine, so synthesis reports are not
-available. The script `scripts/run_vivado_synth.tcl` is prepared, and expected
-output paths are `reports/synthesis/utilization.rpt` and
-`reports/synthesis/timing_summary.rpt`. The table below is intentionally empty;
-do not interpret it as FPGA implementation results.
+The repository includes a multi-seed runner for publication-grade mean/std
+reporting across both UT-HAR models:
 
-| Top | LUT | FF | DSP | BRAM | WNS | Fmax | Status |
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_ut_har_multiseed_compare.ps1 -Seeds "42,52,62" -Models "tiny_csi_cnn,hw_tcn_csi"
+```
+
+For each requested model and seed, the runner trains FP32, evaluates the best
+checkpoint on the test split, runs INT8 PTQ, runs INT8 golden evaluation, and
+writes FP32-vs-INT8 summaries under:
+
+```text
+reports/multiseed/ut_har_tiny_csi_cnn/seed_<seed>/fp32/
+reports/multiseed/ut_har_tiny_csi_cnn/seed_<seed>/int8/
+reports/multiseed/ut_har_hw_tcn_csi/seed_<seed>/fp32/
+reports/multiseed/ut_har_hw_tcn_csi/seed_<seed>/int8/
+```
+
+Seed-specific YAML files are generated under `reports/multiseed/configs/`;
+the base configs in `configs/` are not permanently edited. Existing complete
+seed runs are skipped unless `-Force` is supplied.
+
+The aggregation outputs are:
+
+```text
+reports/comparison/ut_har_multiseed_summary.csv
+reports/comparison/ut_har_multiseed_summary.md
+reports/comparison/ut_har_multiseed_summary.json
+```
+
+The current checked summary exists but contains no completed per-seed rows yet:
+
+| Model | Precision | Seeds | Accuracy mean | Macro-F1 mean | Params | Est. MACs | Status |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| TinyCSIConvNet | FP32 | MISSING | N/A | N/A | 9,015 | 2,184,224 | missing seeds: 42,52,62 |
+| TinyCSIConvNet | INT8 PTQ | MISSING | N/A | N/A | 9,015 | 2,184,224 | missing seeds: 42,52,62 |
+| HWTcnCSI | FP32 | MISSING | N/A | N/A | 21,111 | 5,092,448 | missing seeds: 42,52,62 |
+| HWTcnCSI | INT8 PTQ | MISSING | N/A | N/A | 21,111 | 5,092,448 | missing seeds: 42,52,62 |
+
+## 10. Synthesis Status
+
+Vivado 2025.2 is installed under `D:\2025.2\Vivado\bin` on the current
+machine. Run synthesis with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_vivado_synth.ps1
+```
+
+The wrapper checks for `vivado` on `PATH`, then falls back to the local
+Vivado 2025.2 install path if needed. It creates `reports/synthesis/`, runs
+`vivado -mode batch -source scripts/run_vivado_synth.tcl`, captures the full
+console log to `reports/synthesis/vivado_synth.log`, and invokes the parser.
+The Tcl flow is board-agnostic by default and targets
+`qhar_tiny_int8_top_synth`; use `-Top`, `-Part`, and `-ClockPeriodNs` on the
+PowerShell wrapper to override those values.
+
+Synthesis outputs are:
+
+```text
+reports/synthesis/utilization.rpt
+reports/synthesis/timing_summary.rpt
+reports/synthesis/qhar_tiny_int8_top_synth.dcp
+reports/synthesis/vivado_synth.log
+reports/synthesis/synthesis_summary.csv
+reports/synthesis/synthesis_summary.md
+reports/synthesis/synthesis_summary.json
+```
+
+The current parsed summary is:
+
+| Top | LUT | FF | DSP | BRAM | WNS | Estimated Fmax | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `qhar_top` | N/A | N/A | N/A | N/A | N/A | N/A | Pending Vivado installation |
+| `qhar_tiny_int8_top_synth` | 324,339 | 4,486 | 90 | 0 | -88.750 ns | 10.127 MHz | ok |
 
-## 10. Reproducing the Workflow
+This is now real synthesis evidence rather than the earlier 1-LUT/1-FF smoke
+test. The final logits and class output are externally observable, and the
+datapath is preserved. The result is intentionally not presented as an
+implementation-ready accelerator: the current tiny top computes too much
+combinational work in one cycle, consumes all 90 DSPs on `xc7a35tcpg236-1`,
+far exceeds available LUTs, and misses a 10 ns clock by 88.750 ns. The next
+hardware step is therefore a multi-cycle, MAC-reused synthesis top, not
+place-and-route.
+
+## 11. Reproducing the Workflow
 
 The project targets Conda environment `qhar` with Python 3.10.20 and
 PyTorch 2.11.0+cpu, using `iverilog 12.0` for simulation. After installing
@@ -285,30 +361,35 @@ INT8 quantization via `scripts/run_quant.ps1`, export RTL test vectors via
 `scripts/run_export_vectors.ps1`, run the UT-HAR FP32 vs INT8 comparison via
 `scripts/run_ut_har_compare.ps1`, run the HWTcnCSI comparison via
 `scripts/run_ut_har_hw_tcn_compare.ps1`, and run RTL simulation via
-`scripts/run_iverilog.ps1`. Vivado synthesis, when available, is invoked with
-`vivado -mode batch -source scripts/run_vivado_synth.tcl`.
+`scripts/run_iverilog.ps1`. Multi-seed UT-HAR evaluation is invoked with
+`scripts/run_ut_har_multiseed_compare.ps1`. Vivado synthesis, when available,
+is invoked with `scripts/run_vivado_synth.ps1`.
 
-## 11. Limitations
+## 12. Limitations
 
 The first version uses a tiny model and a small RTL demonstration path. There
-is no physical FPGA board, no live CSI capture pipeline, and no Vivado
-synthesis on the current machine. The reported synthetic-dataset accuracy of
-1.0000 reflects only the synthetic debug split and is not a real-world claim.
-RTL simulation checks selected vectors; full accuracy is checked in the
-Python INT8 golden model. GRU, LSTM, Transformer, Mamba, attention, and
-point-cloud graph models are out of scope for this first accelerator.
+is no physical FPGA board or live CSI capture pipeline. Vivado synthesis has
+now run on an observable top, but the result is a correctness/evidence
+milestone, not a timing-closed or area-feasible implementation. The reported
+synthetic-dataset accuracy of 1.0000 reflects only the synthetic debug split
+and is not a real-world claim. RTL simulation checks selected vectors; full
+accuracy is checked in the Python INT8 golden model. GRU, LSTM, Transformer,
+Mamba, attention, and point-cloud graph models are out of scope for this first
+accelerator.
 
-## 12. Next Milestones
+## 13. Next Milestones
 
-The next steps are to install Vivado and run the prepared synthesis script,
-extract utilization and timing numbers, expand the HWTcnCSI RTL path beyond
-standalone arithmetic blocks, improve UT-HAR robustness through repeated runs
-or cross-validation, add quantization-aware training, explore INT4 and
-mixed-precision quantization, and prepare a path toward FPGA
-deployment with live or replayed CSI streams. The same workflow is also a
-candidate template for mmWave micro-Doppler spectrogram acceleration.
+The next hardware step is to replace the one-cycle expanded synthesis top with
+a multi-cycle datapath that reuses a bounded number of MACs, then rerun
+`synth_design`, `report_utilization`, and `report_timing_summary`. Only after
+the synthesis utilization fits the target device and timing is plausible should
+the project move to `opt_design`, `place_design`, and `route_design`. Software
+next steps are to improve UT-HAR robustness through repeated runs or
+cross-validation, add quantization-aware training, explore INT4 and
+mixed-precision quantization, and prepare a path toward FPGA deployment with
+live or replayed CSI streams.
 
-## 13. Documentation
+## 14. Documentation
 
 Detailed design notes are split across `docs/model_design.md` (architecture
 and hardware rationale), `docs/quantization.md` (FP32, INT8 PTQ, bias scaling,

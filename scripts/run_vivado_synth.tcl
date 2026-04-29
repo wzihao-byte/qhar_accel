@@ -1,34 +1,72 @@
-# Vivado batch synthesis scaffold for qhar_accel.
+# Vivado batch synthesis flow for qhar_accel.
 #
 # Usage:
 #   vivado -mode batch -source scripts/run_vivado_synth.tcl
+#   vivado -mode batch -source scripts/run_vivado_synth.tcl -tclargs TOP=qhar_tiny_int8_top_synth PART=xc7a35tcpg236-1 CLOCK_PERIOD_NS=10.0
 #
-# This script is intentionally board-agnostic. Override PART from the Vivado
-# Tcl console or edit the default below for your target device.
+# This script is intentionally board-agnostic. Override PART/TOP/CLOCK_PERIOD_NS
+# with -tclargs or by setting Tcl variables before sourcing the script.
 
 set script_dir [file dirname [file normalize [info script]]]
 set repo_root [file normalize [file join $script_dir ".."]]
 set report_dir [file join $repo_root "reports" "synthesis"]
 file mkdir $report_dir
 
+# Parse KEY=VALUE tclargs without requiring a board/project file.
+foreach arg $argv {
+    if {[regexp {^([^=]+)=(.*)$} $arg -> key value]} {
+        set $key $value
+    }
+}
+
 if {![info exists PART]} {
     set PART "xc7a35tcpg236-1"
 }
+if {![info exists TOP]} {
+    set TOP "qhar_tiny_int8_top_synth"
+}
+if {![info exists CLOCK_PERIOD_NS]} {
+    set CLOCK_PERIOD_NS "10.0"
+}
 
 set rtl_dir [file join $repo_root "rtl"]
-read_verilog -sv -include_dirs $rtl_dir [list \
+set rtl_files [list \
     [file join $rtl_dir "mac_unit.v"] \
     [file join $rtl_dir "relu.v"] \
     [file join $rtl_dir "global_avg_pool.v"] \
     [file join $rtl_dir "fc_engine.v"] \
+    [file join $rtl_dir "sat_int8.v"] \
+    [file join $rtl_dir "requantize.v"] \
+    [file join $rtl_dir "depthwise_conv1d.v"] \
+    [file join $rtl_dir "pointwise_conv1d.v"] \
     [file join $rtl_dir "qhar_top.v"] \
+    [file join $rtl_dir "qhar_tiny_int8_top.v"] \
+    [file join $rtl_dir "qhar_tiny_int8_top_synth.v"] \
 ]
 
-synth_design -top qhar_top -part $PART
+puts "Reading RTL from $rtl_dir"
+set old_pwd [pwd]
+cd $rtl_dir
+read_verilog -sv {*}$rtl_files
+cd $old_pwd
+
+puts "Synthesizing top $TOP for part $PART"
+synth_design -top $TOP -part $PART
+
+if {[llength [get_ports -quiet clk]] > 0} {
+    create_clock -name clk -period $CLOCK_PERIOD_NS [get_ports clk]
+    puts "Applied clk period constraint: $CLOCK_PERIOD_NS ns"
+} else {
+    puts "WARNING: no top-level clk port found; timing report will not have an explicit clock constraint."
+}
 
 report_utilization -file [file join $report_dir "utilization.rpt"]
 report_timing_summary -file [file join $report_dir "timing_summary.rpt"]
-write_checkpoint -force [file join $report_dir "qhar_top_synth.dcp"]
+set dcp_base $TOP
+if {![string match "*_synth" $dcp_base]} {
+    append dcp_base "_synth"
+}
+write_checkpoint -force [file join $report_dir "${dcp_base}.dcp"]
 
-puts "qhar_top synthesis complete for part $PART"
+puts "$TOP synthesis complete for part $PART"
 puts "Reports written to $report_dir"

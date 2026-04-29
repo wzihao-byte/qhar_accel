@@ -1,0 +1,78 @@
+param(
+    [string]$Part = "",
+    [string]$Top = "qhar_tiny_int8_top_synth",
+    [double]$ClockPeriodNs = 10.0,
+    [switch]$SkipParse
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $RepoRoot
+
+$ReportDir = Join-Path $RepoRoot "reports\synthesis"
+New-Item -ItemType Directory -Force -Path $ReportDir | Out-Null
+$LogPath = Join-Path $ReportDir "vivado_synth.log"
+
+$VivadoCmd = Get-Command vivado -ErrorAction SilentlyContinue
+$VivadoExe = $null
+if ($VivadoCmd) {
+    $VivadoExe = $VivadoCmd.Source
+} else {
+    $VivadoCandidates = @(
+        "D:\2025.2\Vivado\bin\vivado.bat",
+        "C:\Xilinx\Vivado\2025.2\bin\vivado.bat"
+    )
+    foreach ($Candidate in $VivadoCandidates) {
+        if (Test-Path $Candidate) {
+            $VivadoExe = $Candidate
+            break
+        }
+    }
+}
+
+if (-not $VivadoExe) {
+    Write-Host "[run_vivado_synth] vivado not found on PATH; skipping synthesis."
+    @(
+        "vivado not found on PATH."
+        "Synthesis was not executed."
+        "Expected reports remain reports/synthesis/utilization.rpt and reports/synthesis/timing_summary.rpt."
+    ) | Set-Content -Path $LogPath -Encoding UTF8
+    if (-not $SkipParse) {
+        Write-Host "[run_vivado_synth] Running parser to emit a missing-report status..."
+        & python -m python.parse_vivado_reports --top $Top
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[run_vivado_synth] parse_vivado_reports failed."
+            exit 1
+        }
+    }
+    exit 0
+}
+
+$TclPath = Join-Path $RepoRoot "scripts\run_vivado_synth.tcl"
+$ExtraArgs = @()
+if ($Part -ne "") {
+    $ExtraArgs += "PART=$Part"
+}
+$ExtraArgs += "TOP=$Top"
+$ExtraArgs += "CLOCK_PERIOD_NS=$ClockPeriodNs"
+
+Write-Host "[run_vivado_synth] Running: vivado -mode batch -source $TclPath -tclargs $($ExtraArgs -join ' ')"
+& $VivadoExe -mode batch -source $TclPath -tclargs @ExtraArgs *>&1 | Tee-Object -FilePath $LogPath
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[run_vivado_synth] vivado exited with code $LASTEXITCODE; not claiming success."
+    if (-not $SkipParse) {
+        & python -m python.parse_vivado_reports --top $Top
+    }
+    exit $LASTEXITCODE
+}
+
+if (-not $SkipParse) {
+    Write-Host "[run_vivado_synth] Parsing utilization and timing reports..."
+    & python -m python.parse_vivado_reports --top $Top
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[run_vivado_synth] parse_vivado_reports failed."
+        exit 1
+    }
+}
+
+Write-Host "[run_vivado_synth] Done. Reports under $ReportDir"

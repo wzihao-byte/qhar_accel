@@ -14,7 +14,7 @@ structure enables deterministic memory access and Conv1D-oriented computation.
 Q-HAR-Accel was developed to demonstrate an end-to-end no-hardware accelerator
 workflow: model training, INT8 post-training quantization, fixed-point golden
 inference, Verilog RTL implementation, simulation verification, and Vivado
-synthesis preparation.
+synthesis reporting.
 
 ## Current Status
 
@@ -22,6 +22,7 @@ The verified project milestone is:
 
 ```text
 FP32 training -> INT8 PTQ -> golden vector export -> Verilog RTL simulation
+-> observable Vivado synthesis
 ```
 
 The workflow has been verified on a Windows machine with a conda environment
@@ -29,10 +30,11 @@ named `qhar`, Python `3.10.20`, and PyTorch CPU `2.11.0+cpu`
 (`CUDA=False`). Icarus Verilog is installed and verified with `iverilog 12.0`
 and `vvp 12.0`.
 
-Vivado is not installed on the current machine. The command `vivado` is not
-recognized in PowerShell, so Vivado synthesis reports are not available yet.
-The synthesis script has been prepared, and the synthesis milestone should be
-treated as prepared but pending Vivado installation.
+Vivado 2025.2 is installed under `D:\2025.2\Vivado\bin`. The synthesis script
+has been run for `qhar_tiny_int8_top_synth`, and reports are available under
+`reports/synthesis/`. This top exposes final logits and class output, so the
+reported utilization reflects a preserved INT8 datapath rather than the earlier
+trivial smoke-test netlist.
 
 ## Related Model Choice
 
@@ -59,8 +61,8 @@ validation macro-F1 rather than test accuracy, preserving the test split for
 final evaluation.
 
 After training, the workflow proceeds through INT8 PTQ, fixed-point golden
-simulation, text vector export, Verilog simulation, and synthesis script
-preparation.
+simulation, text vector export, Verilog simulation, and Vivado synthesis
+reporting.
 
 ## Method Comparison Plan
 
@@ -167,6 +169,123 @@ changed to a different predicted class.
 | 5 | 0.6364 | 0.3500 | 0.4516 | 0.7222 | 0.3250 | 0.4483 |
 | 6 | 0.3333 | 0.1613 | 0.2174 | 0.3571 | 0.1613 | 0.2222 |
 
+## TinyCSIConvNet vs HWTcnCSI
+
+### Motivation
+
+`TinyCSIConvNet` uses two short Conv1D layers, so each learned feature only
+sees a small temporal window before global average pooling. Many CSI activities
+have temporal structure that spans dozens of time steps, so a longer receptive
+field is expected to help. `HWTcnCSI` keeps the same hardware-friendly operator
+set (Conv1D, ReLU, residual addition, GAP, Linear) but adds three dilated
+depthwise-separable Conv1D blocks to enlarge that receptive field while
+controlling parameter count and MACs. This is the proposed model. Reporting it
+alongside `TinyCSIConvNet` lets us compare accuracy, macro-F1, parameter cost,
+estimated MACs, and INT8 stability under exactly the same dataset and seed.
+
+### Comparison Table
+
+The table below is read directly from
+`reports/comparison/ut_har_model_comparison.csv` after the comparison workflow
+has been run. `MISSING` indicates that the corresponding artifact was not
+present at the time this document was last generated.
+
+| Model | Precision | Split | Accuracy | Macro-F1 | Params | Est. MACs | Pred. agr. | Mean abs logit err | Max abs logit err |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TinyCSIConvNet | FP32 | test | 0.5940 | 0.5078 | 9,015 | 2,184,224 | N/A | N/A | N/A |
+| TinyCSIConvNet | INT8 PTQ | test | 0.6040 | 0.5186 | 9,015 | 2,184,224 | 0.9600 | 0.0377 | 0.3280 |
+| HWTcnCSI | FP32 | test | 0.8800 | 0.8474 | 21,111 | 5,092,448 | N/A | N/A | N/A |
+| HWTcnCSI | INT8 PTQ | test | 0.8820 | 0.8519 | 21,111 | 5,092,448 | 0.9820 | 0.3269 | 3.8619 |
+
+The HWTcnCSI rows are produced by:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_ut_har_hw_tcn_compare.ps1
+```
+
+This trains the FP32 HWTcnCSI checkpoint, selects the best epoch by validation
+macro-F1 (the test split is never used for selection), evaluates the FP32
+checkpoint on the test split, runs INT8 PTQ with eight calibration batches,
+runs the Python INT8 golden model, and regenerates
+`reports/comparison/ut_har_model_comparison.{csv,md}`.
+
+### Interpretation
+
+`HWTcnCSI` carries roughly 2.3x the parameters of `TinyCSIConvNet`
+(21,111 vs 9,015) and roughly 2.3x the estimated MAC budget
+(5.09 M vs 2.18 M). The architectural justification is the dilated
+depthwise-separable stack, which broadens the temporal receptive field through
+dilations 1, 2, and 4 while keeping the per-block MAC cost low through the
+depthwise + pointwise factorization. In the current single-seed UT-HAR run,
+that extra cost improves FP32 test accuracy from 0.5940 to 0.8800 and
+macro-F1 from 0.5078 to 0.8474. INT8 PTQ preserves HWTcnCSI decisions with
+0.9820 prediction agreement, mean absolute logit error 0.3269, and maximum
+absolute logit error 3.8619.
+
+### Multi-Seed Evaluation
+
+The repository ships a multi-seed launcher and an aggregation script so that
+the final report can be upgraded from single-seed to mean +/- std reporting
+without manual per-seed bookkeeping. The launcher
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_ut_har_multiseed_compare.ps1 -Seeds "42,52,62" -Models "tiny_csi_cnn,hw_tcn_csi"
+```
+
+trains, evaluates, and quantizes each listed model for each listed seed,
+writing the per-seed artifacts under
+
+```text
+reports/multiseed/ut_har_tiny_csi_cnn/seed_<seed>/{fp32,int8}/
+reports/multiseed/ut_har_hw_tcn_csi/seed_<seed>/{fp32,int8}/
+```
+
+and then calls
+`python -m python.aggregate_multiseed --seeds 42,52,62 --models tiny_csi_cnn,hw_tcn_csi`.
+The aggregator writes
+
+```text
+reports/comparison/ut_har_multiseed_summary.csv
+reports/comparison/ut_har_multiseed_summary.md
+reports/comparison/ut_har_multiseed_summary.json
+```
+
+with columns `model, precision, seeds, accuracy_mean, accuracy_std,
+macro_f1_mean, macro_f1_std, prediction_agreement_mean,
+prediction_agreement_std, mean_abs_logit_error_mean,
+mean_abs_logit_error_std, max_abs_logit_error_mean, max_abs_logit_error_std,
+params, estimated_macs, notes`. The default seed list is `42, 52, 62`; the
+launcher accepts `-Seeds "42,52,62,72,82"` and `-Models
+"tiny_csi_cnn,hw_tcn_csi"` so the configuration is extensible without
+editing the script. Best checkpoints are still selected by validation
+macro-F1; the test split is only used for final evaluation. Per-seed
+configs are materialized under `reports/multiseed/configs/` so the
+original YAML files in `configs/` are never overwritten.
+
+The current aggregated files exist, but no per-seed multi-run artifacts have
+been generated yet. Therefore the summary table is a pending-status table, not
+a performance claim:
+
+| Model | Precision | Seeds | Accuracy mean +/- std | Macro-F1 mean +/- std | Pred. agreement mean +/- std | Mean abs logit error mean +/- std | Params | Est. MACs | Status |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| TinyCSIConvNet | FP32 | MISSING | N/A | N/A | N/A | N/A | 9,015 | 2,184,224 | missing seeds: 42,52,62 |
+| TinyCSIConvNet | INT8 PTQ | MISSING | N/A | N/A | N/A | N/A | 9,015 | 2,184,224 | missing seeds: 42,52,62 |
+| HWTcnCSI | FP32 | MISSING | N/A | N/A | N/A | N/A | 21,111 | 5,092,448 | missing seeds: 42,52,62 |
+| HWTcnCSI | INT8 PTQ | MISSING | N/A | N/A | N/A | N/A | 21,111 | 5,092,448 | missing seeds: 42,52,62 |
+
+### Limitation: Single Seed
+
+Both models in this section are trained with a single deterministic seed
+(`train.seed = 42`). UT-HAR is small enough that single-seed metrics show
+real run-to-run variance, so any FP32 or INT8 difference between the two
+models should be interpreted with caution. A multi-seed evaluation is
+prepared under `scripts/run_ut_har_multiseed_compare.ps1` and
+`python/aggregate_multiseed.py`; once those have been executed, the
+multi-seed mean and standard deviation are summarized under
+`reports/comparison/ut_har_multiseed_summary.{csv,md,json}`. Until then,
+`TinyCSIConvNet vs HWTcnCSI` numbers should be treated as single-seed
+indicators rather than confirmed regressions or improvements.
+
 ## Quantization
 
 The quantization method is symmetric signed INT8 for weights and activations
@@ -247,25 +366,60 @@ vectors; they are not full-dataset RTL accuracy tests.
 
 ## Synthesis
 
-The repository includes a Vivado synthesis script placeholder so that the RTL
-structure can be integrated into a standard FPGA tool flow. The current RTL is
-intended to be synthesis-aware but not yet optimized for area, throughput, or
-timing closure. Future synthesis reports should populate LUT, FF, DSP, BRAM,
-timing WNS, and estimated Fmax tables.
+The repository includes a board-agnostic Vivado synthesis workflow so that the
+RTL structure can be integrated into a standard FPGA tool flow. The default
+synthesis top is `qhar_tiny_int8_top_synth`, a synthesis-only observable
+wrapper around the bit-exact INT8 TinyCSIConvNet RTL validated by
+`tb_qhar_tiny_int8_top`. The wrapper adds a small external configuration write
+path and exposes `done`, `output_valid`, `class_out`, and three final logits so
+Vivado cannot remove the real datapath as unobservable logic. The current RTL
+is synthesis-aware but not yet optimized for area, throughput, or timing
+closure.
 
-On the current machine, Vivado is not installed and `vivado` is not recognized
-in PowerShell. Therefore, no LUT, FF, DSP, BRAM, WNS, or estimated Fmax values
-are reported. The expected report paths after a successful future Vivado run
-are:
+On the current machine, Vivado 2025.2 is installed under
+`D:\2025.2\Vivado\bin`. The synthesis workflow has been run for the default
+top and generated:
 
 ```text
 reports/synthesis/utilization.rpt
 reports/synthesis/timing_summary.rpt
+reports/synthesis/qhar_tiny_int8_top_synth.dcp
+reports/synthesis/vivado_synth.log
+reports/synthesis/synthesis_summary.csv
+reports/synthesis/synthesis_summary.md
+reports/synthesis/synthesis_summary.json
 ```
 
-| Top | LUT | FF | DSP | BRAM | Timing WNS | Estimated Fmax | Status |
+| Top | LUT | FF | DSP | BRAM | WNS | Estimated Fmax | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `qhar_top` | N/A | N/A | N/A | N/A | N/A | N/A | Prepared, pending Vivado installation |
+| `qhar_tiny_int8_top_synth` | 324,339 | 4,486 | 90 | 0 | -88.750 ns | 10.127 MHz | ok |
+
+This should be interpreted as real synthesis evidence, not as a final
+accelerator implementation. The earlier `qhar_tiny_int8_top` synthesis result
+collapsed to a 1-LUT/1-FF smoke test because the datapath was not externally
+observable. The new synthesis top preserves the datapath, but it also shows why
+implementation should not be run yet: the design overuses the Artix-7 target
+device, consumes all available DSPs, and misses the 10 ns target clock by
+88.750 ns. The next RTL milestone is a multi-cycle architecture with bounded
+MAC reuse and explicit control, followed by another synthesis-only report.
+
+The synthesis workflow is
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_vivado_synth.ps1
+```
+
+The wrapper checks for `vivado` on `PATH`, runs
+`vivado -mode batch -source scripts/run_vivado_synth.tcl`, captures the
+console log to `reports/synthesis/vivado_synth.log`, and invokes
+`python -m python.parse_vivado_reports --top qhar_tiny_int8_top_synth` to write
+`reports/synthesis/synthesis_summary.{csv,md,json}` with the columns
+`top, LUT, FF, DSP, BRAM, WNS, target_clock_period_ns,
+estimated_fmax_mhz, status`. `estimated_fmax_mhz` is computed as
+`1000 / (target_period_ns - WNS)` and is reported only when both numbers
+are available and produce a positive achieved period. When reports are
+missing or malformed, the parser emits `N/A` and a descriptive `status`
+field instead of fabricating numbers.
 
 ## Limitations
 
@@ -279,9 +433,11 @@ INT32 layer-wise arithmetic correctness.
 The reported synthetic `1.0000` validation macro-F1, `1.0000` test accuracy,
 and `1.0000` test macro-F1 are from the synthetic CSI debug dataset only. The
 measured UT-HAR results are lower and should be treated as the real-data
-baseline for this tiny model. Vivado synthesis has not been run, so this report
-does not claim FPGA utilization, timing, board deployment, or achieved clock
-frequency.
+baseline for this tiny model. Vivado synthesis has run on an observable top,
+but this report still does not claim timing closure, board deployment, or an
+area-feasible accelerator clock frequency. The current synthesis result is a
+diagnostic milestone showing that the datapath is preserved and that the next
+architecture must be multi-cycle and resource-reused.
 
 ## Next Milestones
 
@@ -291,9 +447,11 @@ The current UT-HAR comparison flow produces FP32 metrics under
 `reports/accuracy/ut_har_tiny_csi_cnn_fp32/` and INT8 comparison artifacts under
 `reports/quantization/ut_har_tiny_csi_cnn_int8/`.
 
-The hardware-tool milestone is installing Vivado, running the prepared
-synthesis script, and extracting LUT, FF, DSP, BRAM, WNS, and estimated Fmax
-from the generated reports.
+The hardware-tool milestone of running synthesis and extracting LUT, FF, DSP,
+BRAM, WNS, and estimated Fmax has been completed for the observable top. The
+next hardware milestone is replacing the one-cycle expanded datapath with a
+multi-cycle MAC-reused top, then rerunning synthesis before attempting
+implementation.
 
 Future engineering work includes adding depthwise separable Conv1D
 acceleration, quantization-aware training, INT4 and mixed-precision exploration,

@@ -192,6 +192,68 @@ The tiny RTL demo uses `C_IN=2`, `T_IN=16`, `C_MID=4`, `K=3`, and
 `NUM_CLASSES=3`. This is intentionally smaller than the full CSI model so that
 simulation stays fast while proving arithmetic correctness and flatten order.
 
+## Complete Tiny INT8 Top-Level Datapath
+
+`qhar_tiny_int8_top` is a second top-level module that better represents a
+fully quantized inference path. It does not replace `qhar_top`; both modules
+coexist so that the older INT32 integration test stays available.
+
+The datapath is:
+
+```text
+input_int8
+  -> Conv1 (INT8 x INT8 -> INT32 acc + bias_int32)
+  -> requant (acc * M1) >>> S1 -> sat_int8
+  -> ReLU on INT8
+  -> Conv2 (INT8 x INT8 -> INT32 acc + bias_int32)
+  -> requant (acc * M2) >>> S2 -> sat_int8
+  -> ReLU on INT8
+  -> GAP (sum over time)
+  -> requant (gap_acc * Mg) >>> Sg -> sat_int8
+  -> FC (INT8 x INT8 -> INT32 acc + bias_int32)
+  -> output INT32 logits (optional FC requant via REQUANT_FC=1)
+```
+
+The first version uses small dimensions tuned for fast simulation:
+
+```text
+C_IN=2, T_IN=16, C1=4, K1=3, C2=5, K2=3, NUM_CLASSES=3
+```
+
+All intermediate activations are stored as signed INT8 in internal arrays so
+that the testbench can verify each layer boundary independently
+(`conv1_relu_mem`, `conv2_relu_mem`, `gap_int8_mem`, `logits_mem`). Conv1D
+uses same-length zero padding, GAP is computed as a sum over time followed by
+the same multiplier-shift requantization rule as Conv layers, and the FC
+stage emits INT32 logits by default to match what a softmax classifier would
+consume in software. Setting the `REQUANT_FC` parameter to `1` enables an
+optional FC-to-INT8 stage for downstream INT8-only consumers.
+
+The Python exporter
+`python -m python.export_test_vectors --tiny_int8_top --out_dir tb/vectors/tiny_int8_top`
+applies the same arithmetic policy as RTL (signed INT8 multiply, signed
+INT64 product before shift, arithmetic right shift, INT8 saturation, ReLU
+after requantization). It writes the input, weights, biases, M and S
+constants, and expected per-layer INT8 tensors so the RTL test can be a
+bit-exact comparison rather than a numerical tolerance test.
+
+## Observable Synthesis Top
+
+`qhar_tiny_int8_top_synth` is a synthesis-only wrapper around
+`qhar_tiny_int8_top`. It adds an external configuration write path for input
+samples, weights, biases, and requantization constants, and it exposes
+`done`, `output_valid`, `class_out`, and `logit0_out` through `logit2_out`.
+These ports make the final inference result observable at the top level, so
+Vivado cannot remove the internal datapath as dead logic.
+
+The first synthesis run with this observable top proves that the datapath is
+preserved, but it is not yet a deployable accelerator architecture. The tiny
+top still expands a large amount of work into a single clocked transaction,
+which produced 324,339 LUTs, 4,486 FFs, 90 DSPs, and WNS of -88.750 ns on
+`xc7a35tcpg236-1` at a 10 ns target clock. The next microarchitecture step is
+to convert this into a multi-cycle controller that reuses a bounded number of
+MAC units before running implementation.
+
 ## Requantization Hook
 
 The hardware boundary is:
