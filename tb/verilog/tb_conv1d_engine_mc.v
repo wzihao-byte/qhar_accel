@@ -7,29 +7,96 @@ module tb_conv1d_engine_mc;
     localparam T_LEN = 4;
     localparam K = 3;
     localparam PAD = 1;
-    localparam PAR_MAC = 2;
 
-    reg clk;
-    reg rst;
-    reg start;
+    localparam ACT_DEPTH = C_IN * T_LEN;
+    localparam W_DEPTH   = C_OUT * C_IN * K;
+    localparam B_DEPTH   = C_OUT;
+    localparam OUT_DEPTH = C_OUT * T_LEN;
+
+    localparam ACT_ADDR_W = (ACT_DEPTH <= 1) ? 1 : $clog2(ACT_DEPTH);
+    localparam W_ADDR_W   = (W_DEPTH   <= 1) ? 1 : $clog2(W_DEPTH);
+    localparam B_ADDR_W   = (B_DEPTH   <= 1) ? 1 : $clog2(B_DEPTH);
+    localparam OUT_ADDR_W = (OUT_DEPTH <= 1) ? 1 : $clog2(OUT_DEPTH);
+
+    reg  clk;
+    reg  rst;
+    reg  start;
     wire busy;
     wire done;
 
-    reg signed [7:0] act_mem [0:(C_IN*T_LEN)-1];
-    reg signed [7:0] weight_mem [0:(C_OUT*C_IN*K)-1];
-    reg signed [31:0] bias_mem [0:C_OUT-1];
-    wire signed [31:0] out_acc_mem [0:(C_OUT*T_LEN)-1];
-    reg signed [31:0] expected [0:(C_OUT*T_LEN)-1];
+    wire [ACT_ADDR_W-1:0] act_rd_addr;
+    wire signed [7:0]     act_rd_data;
+    wire [W_ADDR_W-1:0]   weight_rd_addr;
+    wire signed [7:0]     weight_rd_data;
+    wire [B_ADDR_W-1:0]   bias_rd_addr;
+    wire signed [31:0]    bias_rd_data;
+    wire                  out_wr_en;
+    wire [OUT_ADDR_W-1:0] out_wr_addr;
+    wire signed [31:0]    out_wr_data;
+
+    reg                  load_act_we;
+    reg [ACT_ADDR_W-1:0] load_act_addr;
+    reg signed [7:0]     load_act_data;
+    reg                  load_w_we;
+    reg [W_ADDR_W-1:0]   load_w_addr;
+    reg signed [7:0]     load_w_data;
+    reg                  load_b_we;
+    reg [B_ADDR_W-1:0]   load_b_addr;
+    reg signed [31:0]    load_b_data;
+
+    reg [OUT_ADDR_W-1:0] scan_addr;
+    wire signed [31:0]   scan_data;
+
+    reg signed [7:0]  act_ref [0:ACT_DEPTH-1];
+    reg signed [7:0]  w_ref   [0:W_DEPTH-1];
+    reg signed [31:0] b_ref   [0:B_DEPTH-1];
+    reg signed [31:0] expected [0:OUT_DEPTH-1];
 
     integer errors;
-    integer out_ch;
-    integer t_idx;
-    integer in_ch;
-    integer k_idx;
-    integer in_t;
+    integer out_ch_g;
+    integer t_idx_g;
+    integer in_ch_g;
+    integer k_idx_g;
+    integer in_t_g;
     integer idx;
     integer timeout;
-    integer acc;
+    integer acc_g;
+
+    bram_sp #(.DATA_WIDTH(8),  .DEPTH(ACT_DEPTH), .ADDR_WIDTH(ACT_ADDR_W)) act_bram (
+        .clk(clk),
+        .wr_en(load_act_we),
+        .wr_addr(load_act_addr),
+        .wr_data(load_act_data),
+        .rd_addr(act_rd_addr),
+        .rd_data(act_rd_data)
+    );
+
+    bram_sp #(.DATA_WIDTH(8),  .DEPTH(W_DEPTH),   .ADDR_WIDTH(W_ADDR_W))   w_bram (
+        .clk(clk),
+        .wr_en(load_w_we),
+        .wr_addr(load_w_addr),
+        .wr_data(load_w_data),
+        .rd_addr(weight_rd_addr),
+        .rd_data(weight_rd_data)
+    );
+
+    bram_sp #(.DATA_WIDTH(32), .DEPTH(B_DEPTH),   .ADDR_WIDTH(B_ADDR_W))   b_bram (
+        .clk(clk),
+        .wr_en(load_b_we),
+        .wr_addr(load_b_addr),
+        .wr_data(load_b_data),
+        .rd_addr(bias_rd_addr),
+        .rd_data(bias_rd_data)
+    );
+
+    bram_sp #(.DATA_WIDTH(32), .DEPTH(OUT_DEPTH), .ADDR_WIDTH(OUT_ADDR_W)) out_bram (
+        .clk(clk),
+        .wr_en(out_wr_en),
+        .wr_addr(out_wr_addr),
+        .wr_data(out_wr_data),
+        .rd_addr(scan_addr),
+        .rd_data(scan_data)
+    );
 
     conv1d_engine_mc #(
         .C_IN(C_IN),
@@ -38,8 +105,6 @@ module tb_conv1d_engine_mc;
         .K(K),
         .PAD(PAD),
         .STRIDE(1),
-        .PAR_OUT(1),
-        .PAR_MAC(PAR_MAC),
         .DATA_WIDTH(8),
         .ACC_WIDTH(32)
     ) dut (
@@ -48,10 +113,15 @@ module tb_conv1d_engine_mc;
         .start(start),
         .busy(busy),
         .done(done),
-        .act_mem(act_mem),
-        .weight_mem(weight_mem),
-        .bias_mem(bias_mem),
-        .out_acc_mem(out_acc_mem)
+        .act_rd_addr(act_rd_addr),
+        .act_rd_data(act_rd_data),
+        .weight_rd_addr(weight_rd_addr),
+        .weight_rd_data(weight_rd_data),
+        .bias_rd_addr(bias_rd_addr),
+        .bias_rd_data(bias_rd_data),
+        .out_wr_en(out_wr_en),
+        .out_wr_addr(out_wr_addr),
+        .out_wr_data(out_wr_data)
     );
 
     initial begin
@@ -64,38 +134,86 @@ module tb_conv1d_engine_mc;
         timeout = 0;
         rst = 1'b1;
         start = 1'b0;
+        load_act_we   = 1'b0;
+        load_act_addr = {ACT_ADDR_W{1'b0}};
+        load_act_data = 8'sd0;
+        load_w_we     = 1'b0;
+        load_w_addr   = {W_ADDR_W{1'b0}};
+        load_w_data   = 8'sd0;
+        load_b_we     = 1'b0;
+        load_b_addr   = {B_ADDR_W{1'b0}};
+        load_b_data   = 32'sd0;
+        scan_addr     = {OUT_ADDR_W{1'b0}};
 
-        act_mem[0] = 8'sd1;
-        act_mem[1] = -8'sd2;
-        act_mem[2] = 8'sd3;
-        act_mem[3] = 8'sd4;
-        act_mem[4] = -8'sd1;
-        act_mem[5] = 8'sd2;
-        act_mem[6] = -8'sd3;
-        act_mem[7] = 8'sd1;
+        act_ref[0] =  8'sd1;
+        act_ref[1] = -8'sd2;
+        act_ref[2] =  8'sd3;
+        act_ref[3] =  8'sd4;
+        act_ref[4] = -8'sd1;
+        act_ref[5] =  8'sd2;
+        act_ref[6] = -8'sd3;
+        act_ref[7] =  8'sd1;
 
-        for (idx = 0; idx < C_OUT*C_IN*K; idx = idx + 1) begin
-            weight_mem[idx] = idx - 4;
+        for (idx = 0; idx < W_DEPTH; idx = idx + 1) begin
+            w_ref[idx] = idx - 4;
         end
-        bias_mem[0] = 32'sd5;
-        bias_mem[1] = -32'sd7;
+        b_ref[0] =  32'sd5;
+        b_ref[1] = -32'sd7;
 
         compute_expected;
 
         repeat (2) @(posedge clk);
         rst = 1'b0;
         @(posedge clk);
+
+        for (idx = 0; idx < ACT_DEPTH; idx = idx + 1) begin
+            load_act_we   = 1'b1;
+            load_act_addr = idx[ACT_ADDR_W-1:0];
+            load_act_data = act_ref[idx];
+            @(posedge clk);
+        end
+        load_act_we = 1'b0;
+
+        for (idx = 0; idx < W_DEPTH; idx = idx + 1) begin
+            load_w_we   = 1'b1;
+            load_w_addr = idx[W_ADDR_W-1:0];
+            load_w_data = w_ref[idx];
+            @(posedge clk);
+        end
+        load_w_we = 1'b0;
+
+        for (idx = 0; idx < B_DEPTH; idx = idx + 1) begin
+            load_b_we   = 1'b1;
+            load_b_addr = idx[B_ADDR_W-1:0];
+            load_b_data = b_ref[idx];
+            @(posedge clk);
+        end
+        load_b_we = 1'b0;
+
+        @(posedge clk);
         start = 1'b1;
         @(posedge clk);
         start = 1'b0;
 
-        wait(done == 1'b1);
-        #1;
+        timeout = 0;
+        while ((done !== 1'b1) && (timeout < 5000)) begin
+            @(posedge clk);
+            timeout = timeout + 1;
+        end
 
-        for (idx = 0; idx < C_OUT*T_LEN; idx = idx + 1) begin
-            if (out_acc_mem[idx] !== expected[idx]) begin
+        if (done !== 1'b1) begin
+            $display("FAIL tb_conv1d_engine_mc done not asserted within timeout");
+            errors = errors + 1;
+        end
+
+        @(posedge clk);
+        for (idx = 0; idx < OUT_DEPTH; idx = idx + 1) begin
+            scan_addr = idx[OUT_ADDR_W-1:0];
+            @(posedge clk);
+            #1;
+            if (scan_data !== expected[idx]) begin
                 $display("FAIL tb_conv1d_engine_mc idx=%0d expected=%0d actual=%0d",
-                         idx, expected[idx], out_acc_mem[idx]);
+                         idx, expected[idx], scan_data);
                 errors = errors + 1;
             end
         end
@@ -110,20 +228,20 @@ module tb_conv1d_engine_mc;
 
     task compute_expected;
         begin
-            for (out_ch = 0; out_ch < C_OUT; out_ch = out_ch + 1) begin
-                for (t_idx = 0; t_idx < T_LEN; t_idx = t_idx + 1) begin
-                    acc = bias_mem[out_ch];
-                    for (in_ch = 0; in_ch < C_IN; in_ch = in_ch + 1) begin
-                        for (k_idx = 0; k_idx < K; k_idx = k_idx + 1) begin
-                            in_t = t_idx + k_idx - PAD;
-                            if ((in_t >= 0) && (in_t < T_LEN)) begin
-                                acc = acc
-                                    + act_mem[(in_ch*T_LEN)+in_t]
-                                    * weight_mem[((out_ch*C_IN+in_ch)*K)+k_idx];
+            for (out_ch_g = 0; out_ch_g < C_OUT; out_ch_g = out_ch_g + 1) begin
+                for (t_idx_g = 0; t_idx_g < T_LEN; t_idx_g = t_idx_g + 1) begin
+                    acc_g = b_ref[out_ch_g];
+                    for (in_ch_g = 0; in_ch_g < C_IN; in_ch_g = in_ch_g + 1) begin
+                        for (k_idx_g = 0; k_idx_g < K; k_idx_g = k_idx_g + 1) begin
+                            in_t_g = t_idx_g + k_idx_g - PAD;
+                            if ((in_t_g >= 0) && (in_t_g < T_LEN)) begin
+                                acc_g = acc_g
+                                    + act_ref[(in_ch_g*T_LEN)+in_t_g]
+                                    * w_ref[((out_ch_g*C_IN+in_ch_g)*K)+k_idx_g];
                             end
                         end
                     end
-                    expected[(out_ch*T_LEN)+t_idx] = acc;
+                    expected[(out_ch_g*T_LEN)+t_idx_g] = acc_g;
                 end
             end
         end

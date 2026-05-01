@@ -1,11 +1,13 @@
 # Synthesis Evidence
 
 This note records the latest Vivado evidence for the full-size multi-cycle
-Tiny INT8 synthesis top.
+Tiny INT8 synthesis top. The numeric run below is the pre-BRAM-refactor
+baseline; it diagnosed the FF/MUX storage explosion that the current RTL is
+intended to fix.
 
 ## Run Summary
 
-The run targeted:
+The pre-refactor run targeted:
 
 ```text
 top  = qhar_tiny_int8_top_mc_synth
@@ -27,9 +29,10 @@ peak memory: 17052 MB
 The run was stopped after synthesis completed because Vivado spent a long time
 preparing the very large synthesized netlist for post-synthesis reporting. The
 formal `report_utilization` and `report_timing_summary` files were not
-generated for this run. That is acceptable for the current milestone because
-the synthesis log already answers the key question: the datapath is preserved,
-but the storage structure is not area-feasible on the selected Artix-7 part.
+generated for this run. That was acceptable for the diagnostic milestone
+because the synthesis log already answered the key question: the datapath was
+preserved, but the storage structure was not area-feasible on the selected
+Artix-7 part.
 
 ## Resource Evidence From the Synthesis Log
 
@@ -83,13 +86,13 @@ Vivado reported the following instance area snapshot:
 | `top.core.requant_pipe` | `requantize_pipe` | 25,859 |
 | `top.core.fc_core` | `fc_engine` | 1,917 |
 
-This confirms that the convolution storage and addressing dominate area. The
-multi-cycle controller and small arithmetic blocks are not the limiting issue.
+This confirms that the pre-refactor convolution storage and addressing
+dominated area. The multi-cycle controller and small arithmetic blocks were not
+the limiting issue.
 
 ## Latency Estimate
 
-With `PAR_MAC=4`, the full-size TinyCSIConvNet compute latency is dominated by
-MAC reuse:
+The pre-refactor `PAR_MAC=4` latency estimate was:
 
 | Stage | Formula | Approx. cycles |
 | --- | --- | ---: |
@@ -101,10 +104,16 @@ MAC reuse:
 | FC | `7 * 32` | 224 |
 | Total | excluding config writes and small FSM overhead | about 568k |
 
-At an ideal 100 MHz clock this would be about 5.7 ms per inference, excluding
-configuration writes. The actual Fmax is unknown for this run because the
-formal timing report was intentionally not generated after the area diagnosis
-was already clear.
+At an ideal 100 MHz clock this would have been about 5.7 ms per inference,
+excluding configuration writes. The actual Fmax is unknown for this run because
+the formal timing report was intentionally not generated after the area
+diagnosis was already clear.
+
+The current BRAM-port RTL uses a more conservative issue/wait/consume schedule
+for synchronous memories. Its first-order full-size estimate is about 6.9 M
+cycles per inference before configuration writes. That latency increase is
+intentional for this step; the immediate goal is proving BRAM inference and
+area feasibility before reintroducing wider scheduled read lanes.
 
 ## Difficulties Encountered
 
@@ -124,24 +133,35 @@ for logic optimization and reporting. Once the synthesis log already showed an
 area footprint tens of times above the target device, waiting for formal
 utilization and timing files had low engineering value.
 
-## Next Hardware Step
+## Current BRAM-Port Refactor
 
-Keep the multi-cycle FSM and MAC-reuse arithmetic, but change storage:
+The checked RTL now includes the first storage fix:
 
 ```text
-large packed arrays -> BRAM/ROM-style modules with explicit read ports
-weights             -> ROM or loadable BRAM banks
-activations         -> ping-pong or stage-local BRAM buffers
-Conv engines        -> address generators that request one or a few reads per cycle
+rtl/bram_sp.v               -> shared synchronous RAM inference template
+rtl/conv1d_engine_mc.v      -> external activation/weight/bias/output ports
+rtl/gap_engine_mc.v         -> external activation/output ports
+rtl/fc_engine_bram.v        -> external input/weight/bias/output ports
+rtl/qhar_tiny_int8_top_mc.v -> BRAM-backed stage buffers and cfg-write routing
+Conv/FC product wires       -> Vivado use_dsp hints
 ```
 
-After this storage refactor, rerun:
+Weights remain runtime-loadable through `cfg_*`, so this implementation uses
+loadable BRAM-style banks rather than fixed `$readmemh` ROMs.
+
+## Next Hardware Step
+
+Validate the storage refactor:
 
 ```text
+scripts/run_iverilog.ps1
 synth_design
 report_utilization
 report_timing_summary
 ```
 
 Only then should implementation (`opt_design`, `place_design`, `route_design`)
-be considered.
+be considered. If the refactor brings utilization into range, the next
+optimization should recover throughput with dual-port/banked memories,
+ping-pong activation buffers, and scheduled multi-lane reads while auditing
+that Vivado honors the existing DSP hints on the MAC products.

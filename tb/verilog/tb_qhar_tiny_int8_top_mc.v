@@ -310,45 +310,45 @@ module tb_qhar_tiny_int8_top_mc;
     task compare_internal;
         begin
             for (idx = 0; idx < C1*T_IN; idx = idx + 1) begin
-                if (dut.conv1_acc_mem[idx] !== expected_conv1_acc[idx]) begin
+                if (dut.u_conv1_acc_bram.mem[idx] !== expected_conv1_acc[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc conv1_acc idx=%0d expected=%0d actual=%0d",
-                             idx, expected_conv1_acc[idx], dut.conv1_acc_mem[idx]);
+                             idx, expected_conv1_acc[idx], dut.u_conv1_acc_bram.mem[idx]);
                     errors = errors + 1;
                 end
-                if (dut.conv1_relu_mem[idx] !== expected_conv1_relu[idx]) begin
+                if (dut.u_conv1_relu_bram.mem[idx] !== expected_conv1_relu[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc conv1_relu idx=%0d expected=%0d actual=%0d",
-                             idx, expected_conv1_relu[idx], dut.conv1_relu_mem[idx]);
+                             idx, expected_conv1_relu[idx], dut.u_conv1_relu_bram.mem[idx]);
                     errors = errors + 1;
                 end
             end
             for (idx = 0; idx < C2*T_IN; idx = idx + 1) begin
-                if (dut.conv2_acc_mem[idx] !== expected_conv2_acc[idx]) begin
+                if (dut.u_conv2_acc_bram.mem[idx] !== expected_conv2_acc[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc conv2_acc idx=%0d expected=%0d actual=%0d",
-                             idx, expected_conv2_acc[idx], dut.conv2_acc_mem[idx]);
+                             idx, expected_conv2_acc[idx], dut.u_conv2_acc_bram.mem[idx]);
                     errors = errors + 1;
                 end
-                if (dut.conv2_relu_mem[idx] !== expected_conv2_relu[idx]) begin
+                if (dut.u_conv2_relu_bram.mem[idx] !== expected_conv2_relu[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc conv2_relu idx=%0d expected=%0d actual=%0d",
-                             idx, expected_conv2_relu[idx], dut.conv2_relu_mem[idx]);
+                             idx, expected_conv2_relu[idx], dut.u_conv2_relu_bram.mem[idx]);
                     errors = errors + 1;
                 end
             end
             for (idx = 0; idx < C2; idx = idx + 1) begin
-                if (dut.gap_avg_mem[idx] !== expected_gap_avg[idx]) begin
+                if (dut.u_gap_avg_bram.mem[idx] !== expected_gap_avg[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc gap_avg idx=%0d expected=%0d actual=%0d",
-                             idx, expected_gap_avg[idx], dut.gap_avg_mem[idx]);
+                             idx, expected_gap_avg[idx], dut.u_gap_avg_bram.mem[idx]);
                     errors = errors + 1;
                 end
-                if (dut.gap_int8_mem[idx] !== expected_gap_int8[idx]) begin
+                if (dut.u_gap_int8_bram.mem[idx] !== expected_gap_int8[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc gap_int8 idx=%0d expected=%0d actual=%0d",
-                             idx, expected_gap_int8[idx], dut.gap_int8_mem[idx]);
+                             idx, expected_gap_int8[idx], dut.u_gap_int8_bram.mem[idx]);
                     errors = errors + 1;
                 end
             end
             for (idx = 0; idx < NUM_CLASSES; idx = idx + 1) begin
-                if (dut.fc_acc_mem[idx] !== expected_logits[idx]) begin
+                if (dut.u_fc_acc_bram.mem[idx] !== expected_logits[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc fc idx=%0d expected=%0d actual=%0d",
-                             idx, expected_logits[idx], dut.fc_acc_mem[idx]);
+                             idx, expected_logits[idx], dut.u_fc_acc_bram.mem[idx]);
                     errors = errors + 1;
                 end
             end

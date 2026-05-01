@@ -31,10 +31,12 @@ if {![info exists CLOCK_PERIOD_NS]} {
 
 set rtl_dir [file join $repo_root "rtl"]
 set rtl_files [list \
+    [file join $rtl_dir "bram_sp.v"] \
     [file join $rtl_dir "mac_unit.v"] \
     [file join $rtl_dir "relu.v"] \
     [file join $rtl_dir "global_avg_pool.v"] \
     [file join $rtl_dir "fc_engine.v"] \
+    [file join $rtl_dir "fc_engine_bram.v"] \
     [file join $rtl_dir "sat_int8.v"] \
     [file join $rtl_dir "requantize.v"] \
     [file join $rtl_dir "requantize_pipe.v"] \

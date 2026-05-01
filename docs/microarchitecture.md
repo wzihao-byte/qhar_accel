@@ -259,15 +259,17 @@ The multi-cycle replacement is described in
 `requantize_pipe`, `relu_vec`, `gap_engine_mc`, `qhar_tiny_int8_top_mc`, and
 `qhar_tiny_int8_top_mc_synth`.
 
-The full-size multi-cycle synthesis run confirmed that the new observable top
-is not optimized away. `synth_design` completed for
+The pre-refactor full-size multi-cycle synthesis run confirmed that the new
+observable top is not optimized away. `synth_design` completed for
 `qhar_tiny_int8_top_mc_synth` with `0 errors`, `0 critical warnings`, and
 `72 warnings`. The synthesis log reported 17 DSP48E1 cells, 723,646 FF
 primitives, 711,248 LUT primitives, and 310,730 MUXF7/MUXF8 cells. This shows
-that MAC reuse is present but the large packed memories still infer FF/MUX
-fabric. The next architecture revision should keep the multi-cycle FSM and
-replace large tensor arrays with BRAM/ROM-style storage and explicit read
-ports. Detailed evidence is recorded in `docs/synthesis_evidence.md`.
+that MAC reuse was present but the large packed memories still inferred FF/MUX
+fabric. The checked RTL now contains the first BRAM-port revision:
+`bram_sp`, addr/data versions of the MC Conv and GAP engines, `fc_engine_bram`,
+and a BRAM-backed `qhar_tiny_int8_top_mc`. The next architecture evidence step
+is to rerun simulation and synthesis on that refactor. Detailed evidence is
+recorded in `docs/synthesis_evidence.md`.
 
 ## Requantization Hook
 

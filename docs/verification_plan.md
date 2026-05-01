@@ -13,8 +13,8 @@ Unit tests target individual RTL blocks with deterministic examples:
 - `tb_requantize_pipe.v` verifies the four-stage pipelined version of the same requantization contract.
 - `tb_fc_engine.v` verifies a small fully connected layer with hand-computed outputs.
 - `tb_conv1d_engine.v` reads Python-exported tiny vectors and compares raw INT32 Conv1D outputs.
-- `tb_conv1d_engine_mc.v` verifies the multi-cycle reusable Conv1D engine and its channel-major flattening formulas.
-- `tb_gap_engine_mc.v` verifies multi-cycle global average pooling over signed INT8 activations.
+- `tb_conv1d_engine_mc.v` verifies the BRAM-port multi-cycle Conv1D engine and its channel-major flattening formulas.
+- `tb_gap_engine_mc.v` verifies BRAM-port multi-cycle global average pooling over signed INT8 activations.
 - `tb_depthwise_conv1d.v` verifies a tiny dilated depthwise Conv1D with hard-coded expected INT32 outputs.
 - `tb_pointwise_conv1d.v` verifies a tiny pointwise Conv1D channel-mixing layer with hard-coded expected INT32 outputs.
 
@@ -95,6 +95,10 @@ activations, GAP averages, GAP INT8 values, FC logits, and `class_out`. GAP in
 the MC datapath is `sum / T_LEN` followed by INT8 saturation before FC, so this
 test intentionally computes that expected value rather than reusing the older
 expanded-top GAP requantization file.
+
+After the BRAM-port refactor, `tb_conv1d_engine_mc.v`,
+`tb_gap_engine_mc.v`, and `tb_qhar_tiny_int8_top_mc.v` instantiate `bram_sp`
+memories around the engines instead of driving whole unpacked array ports.
 
 ## Level 3: Golden Vector Tests
 

@@ -1,102 +1,124 @@
 `timescale 1ns/1ps
 `include "fixed_point_pkg.vh"
 
-// gap_engine_mc
-// -------------
-// Multi-cycle global-average-pooling engine. The input activation tensor uses
-// the same channel-major flattening as the Conv1D engines:
+// gap_engine_mc - BRAM-friendly multi-cycle global average pooling.
 //
-//   act_mem[ch * T_LEN + t]
-//
-// For each channel, the engine sums signed INT8 activations over time and then
-// divides the signed INT32 sum by T_LEN. Division is intentionally kept simple
-// for correctness-first bring-up; a later synthesis pass can replace it with a
-// reciprocal multiply/shift for fixed T_LEN values.
+// Reads INT8 activations through an addr/data port and writes INT32 averaged
+// outputs through an addr/data write port. The activation read port has a
+// 1-cycle synchronous latency (addr in cycle N, data in cycle N+1). For each
+// channel the engine sums T_LEN signed activations and divides by T_LEN.
 
 module gap_engine_mc #(
     parameter C_IN       = 5,
     parameter T_LEN      = 16,
     parameter DATA_WIDTH = `INT8_WIDTH,
-    parameter ACC_WIDTH  = `INT32_WIDTH
+    parameter ACC_WIDTH  = `INT32_WIDTH,
+    parameter ACT_DEPTH  = C_IN * T_LEN,
+    parameter OUT_DEPTH  = C_IN,
+    parameter ACT_ADDR_W = (ACT_DEPTH <= 1) ? 1 : $clog2(ACT_DEPTH),
+    parameter OUT_ADDR_W = (OUT_DEPTH <= 1) ? 1 : $clog2(OUT_DEPTH)
 ) (
-    input  wire clk,
-    input  wire rst,
-    input  wire start,
-    output wire busy,
-    output reg  done,
+    input  wire                              clk,
+    input  wire                              rst,
+    input  wire                              start,
+    output wire                              busy,
+    output reg                               done,
 
-    input  wire signed [DATA_WIDTH-1:0] act_mem [0:(C_IN*T_LEN)-1],
-    output reg  signed [ACC_WIDTH-1:0]  gap_mem [0:C_IN-1]
+    output reg  [ACT_ADDR_W-1:0]             act_rd_addr,
+    input  wire signed [DATA_WIDTH-1:0]      act_rd_data,
+
+    output reg                               out_wr_en,
+    output reg  [OUT_ADDR_W-1:0]             out_wr_addr,
+    output reg  signed [ACC_WIDTH-1:0]       out_wr_data
 );
 
-    localparam STATE_IDLE = 2'd0;
-    localparam STATE_RUN  = 2'd1;
-    localparam STATE_DONE = 2'd2;
+    localparam STATE_IDLE       = 3'd0;
+    localparam STATE_TAP_ISSUE  = 3'd1;
+    localparam STATE_TAP_WAIT   = 3'd2;
+    localparam STATE_TAP_CONS   = 3'd3;
+    localparam STATE_CH_WRITE   = 3'd4;
+    localparam STATE_DONE       = 3'd5;
 
-    reg [1:0] state;
+    reg [2:0]  state;
     reg [31:0] ch_idx;
     reg [31:0] t_idx;
     reg signed [ACC_WIDTH-1:0] acc;
 
     wire signed [ACC_WIDTH-1:0] act_ext;
-    wire signed [ACC_WIDTH-1:0] acc_next;
-    integer clear_idx;
+    assign act_ext = {{(ACC_WIDTH-DATA_WIDTH){act_rd_data[DATA_WIDTH-1]}}, act_rd_data};
 
-    assign busy = (state == STATE_RUN);
-    assign act_ext = {{(ACC_WIDTH-DATA_WIDTH){act_mem[(ch_idx*T_LEN)+t_idx][DATA_WIDTH-1]}},
-                      act_mem[(ch_idx*T_LEN)+t_idx]};
-    assign acc_next = acc + act_ext;
+    assign busy = (state != STATE_IDLE) && (state != STATE_DONE);
 
     always @(posedge clk) begin
         if (rst) begin
-            state <= STATE_IDLE;
-            done <= 1'b0;
-            ch_idx <= 32'd0;
-            t_idx <= 32'd0;
-            acc <= {ACC_WIDTH{1'b0}};
-            for (clear_idx = 0; clear_idx < C_IN; clear_idx = clear_idx + 1) begin
-                gap_mem[clear_idx] <= {ACC_WIDTH{1'b0}};
-            end
+            state       <= STATE_IDLE;
+            done        <= 1'b0;
+            ch_idx      <= 32'd0;
+            t_idx       <= 32'd0;
+            acc         <= {ACC_WIDTH{1'b0}};
+            act_rd_addr <= {ACT_ADDR_W{1'b0}};
+            out_wr_en   <= 1'b0;
+            out_wr_addr <= {OUT_ADDR_W{1'b0}};
+            out_wr_data <= {ACC_WIDTH{1'b0}};
         end else begin
+            out_wr_en <= 1'b0;
+
             case (state)
                 STATE_IDLE: begin
                     done <= 1'b0;
                     if (start) begin
                         ch_idx <= 32'd0;
-                        t_idx <= 32'd0;
-                        acc <= {ACC_WIDTH{1'b0}};
-                        state <= STATE_RUN;
+                        t_idx  <= 32'd0;
+                        acc    <= {ACC_WIDTH{1'b0}};
+                        state  <= STATE_TAP_ISSUE;
                     end
                 end
 
-                STATE_RUN: begin
+                STATE_TAP_ISSUE: begin
+                    act_rd_addr <= ((ch_idx * T_LEN) + t_idx);
+                    state       <= STATE_TAP_WAIT;
+                end
+
+                STATE_TAP_WAIT: begin
+                    state <= STATE_TAP_CONS;
+                end
+
+                STATE_TAP_CONS: begin
+                    acc <= acc + act_ext;
                     if (t_idx == T_LEN-1) begin
-                        gap_mem[ch_idx] <= acc_next / T_LEN;
-                        t_idx <= 32'd0;
-                        acc <= {ACC_WIDTH{1'b0}};
-                        if (ch_idx == C_IN-1) begin
-                            done <= 1'b1;
-                            state <= STATE_DONE;
-                        end else begin
-                            ch_idx <= ch_idx + 1'b1;
-                        end
+                        state <= STATE_CH_WRITE;
                     end else begin
-                        acc <= acc_next;
-                        t_idx <= t_idx + 1'b1;
+                        t_idx <= t_idx + 32'd1;
+                        state <= STATE_TAP_ISSUE;
+                    end
+                end
+
+                STATE_CH_WRITE: begin
+                    out_wr_en   <= 1'b1;
+                    out_wr_addr <= ch_idx[OUT_ADDR_W-1:0];
+                    out_wr_data <= acc / T_LEN;
+                    t_idx       <= 32'd0;
+                    acc         <= {ACC_WIDTH{1'b0}};
+                    if (ch_idx == C_IN-1) begin
+                        done  <= 1'b1;
+                        state <= STATE_DONE;
+                    end else begin
+                        ch_idx <= ch_idx + 32'd1;
+                        state  <= STATE_TAP_ISSUE;
                     end
                 end
 
                 STATE_DONE: begin
                     done <= 1'b1;
                     if (!start) begin
-                        done <= 1'b0;
+                        done  <= 1'b0;
                         state <= STATE_IDLE;
                     end
                 end
 
                 default: begin
                     state <= STATE_IDLE;
-                    done <= 1'b0;
+                    done  <= 1'b0;
                 end
             endcase
         end

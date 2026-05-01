@@ -31,11 +31,14 @@ named `qhar`, Python `3.10.20`, and PyTorch CPU `2.11.0+cpu`
 and `vvp 12.0`.
 
 Vivado 2025.2 is installed under `D:\2025.2\Vivado\bin`. The synthesis script
-has been run for `qhar_tiny_int8_top_mc_synth`. `synth_design` completed for
-the full-size multi-cycle top, proving that the observable final logits and
-class output preserve the real INT8 datapath. Formal post-synthesis
-utilization and timing reports were intentionally not generated for the latest
-run because the synthesis log already showed an infeasible FF/LUT footprint.
+has been run for `qhar_tiny_int8_top_mc_synth` before the BRAM-port storage
+refactor. `synth_design` completed for the full-size multi-cycle top, proving
+that the observable final logits and class output preserve the real INT8
+datapath. Formal post-synthesis utilization and timing reports were
+intentionally not generated for that run because the synthesis log already
+showed an infeasible FF/LUT footprint. The checked RTL now contains the first
+BRAM-friendly storage refactor; it still needs fresh simulation and synthesis
+on a machine with the required tools installed.
 
 ## Related Model Choice
 
@@ -376,7 +379,8 @@ so Vivado must preserve the real datapath instead of reducing the design to an
 unobservable smoke test.
 
 On the current machine, Vivado 2025.2 is installed under
-`D:\2025.2\Vivado\bin`. The latest full-size run targeted
+`D:\2025.2\Vivado\bin`. The latest full-size run before the BRAM-port storage
+refactor targeted
 `xc7a35tcpg236-1` with a 10 ns clock. `synth_design` completed with `0 errors`,
 `0 critical warnings`, and `72 warnings`. Runtime was 2:20:57 elapsed with a
 17.05 GB peak memory footprint.
@@ -386,7 +390,7 @@ preparing the very large synthesized netlist for post-synthesis logic
 optimization and reporting. Formal `report_utilization` and
 `report_timing_summary` files were therefore not generated for this run. This
 does not weaken the current architectural conclusion, because the synthesis log
-already shows that the datapath is preserved and that the present storage
+already shows that the datapath is preserved and that the old storage
 structure is far beyond the Artix-7 35T resource scale.
 
 | Evidence item | Value | Interpretation |
@@ -400,10 +404,12 @@ structure is far beyond the Artix-7 35T resource scale.
 This should be interpreted as real synthesis evidence, not as a final
 accelerator implementation. The previous expanded observable top proved that
 observability was required, but it still performed too much combinational work.
-The multi-cycle top proves bounded MAC reuse and exposes the next bottleneck:
-large activation, weight, and intermediate arrays are inferred as FF/MUX fabric
-instead of BRAM/ROM-style storage. The next RTL milestone is therefore a
-storage refactor with explicit read-port memories, not place-and-route.
+The pre-refactor multi-cycle top proved bounded MAC reuse and exposed the next
+bottleneck: large activation, weight, and intermediate arrays were inferred as
+FF/MUX fabric instead of BRAM/ROM-style storage. The checked RTL now includes
+that first storage refactor through `bram_sp`, addr/data MC engines, and a
+BRAM-backed `qhar_tiny_int8_top_mc`. The next RTL milestone is rerunning
+Icarus/Vivado on this refactor, not place-and-route.
 
 The synthesis workflow is
 
@@ -427,16 +433,18 @@ It does not include physical FPGA deployment, live CSI capture, or board-level
 I/O. The RTL does not implement GRU, Transformer, Mamba, attention softmax, or
 point-cloud graph operations. Requantization is documented, exported, and
 verified in the INT8 TinyCSIConvNet path, but the full-size synthesis result is
-still a diagnostic milestone rather than a timing-closed FPGA accelerator.
+still a pre-refactor diagnostic milestone rather than a timing-closed FPGA
+accelerator.
 
 The reported synthetic `1.0000` validation macro-F1, `1.0000` test accuracy,
 and `1.0000` test macro-F1 are from the synthetic CSI debug dataset only. The
 measured UT-HAR results are lower and should be treated as the real-data
-baseline for this tiny model. Vivado synthesis has run on an observable top,
-but this report still does not claim timing closure, board deployment, or an
-area-feasible accelerator clock frequency. The current synthesis result is a
-diagnostic milestone showing that the datapath is preserved and that the next
-architecture must be multi-cycle and resource-reused.
+baseline for this tiny model. Vivado synthesis has run on an observable top
+before the storage refactor, but this report still does not claim timing
+closure, board deployment, or an area-feasible accelerator clock frequency.
+The current synthesis result is a diagnostic milestone showing that the
+datapath is preserved; the new BRAM-port RTL must still be verified and
+synthesized.
 
 ## Next Milestones
 
@@ -447,9 +455,9 @@ The current UT-HAR comparison flow produces FP32 metrics under
 `reports/quantization/ut_har_tiny_csi_cnn_int8/`.
 
 The hardware-tool milestone of proving a non-empty observable full-size
-synthesis top has been completed. The next hardware milestone is replacing
-large packed internal arrays with BRAM/ROM-friendly memories and explicit read
-ports, then rerunning synthesis before attempting implementation.
+synthesis top has been completed. The next hardware milestone is validating
+the new BRAM/ROM-friendly memories and explicit read ports with Icarus and
+Vivado, then rerunning synthesis before attempting implementation.
 
 Future engineering work includes adding depthwise separable Conv1D
 acceleration, quantization-aware training, INT4 and mixed-precision exploration,
