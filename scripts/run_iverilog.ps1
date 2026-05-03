@@ -25,50 +25,79 @@ function Invoke-Logged {
     }
 }
 
+function Invoke-Sim {
+    param(
+        [string]$Vvp,
+        [string]$VvpPath,
+        [string]$LogPath
+    )
+
+    Invoke-Logged $Vvp @($VvpPath) $LogPath
+    $LogText = Get-Content -Raw -Path $LogPath
+    if ($LogText -match "(?m)^FAIL\b" -or $LogText -match "\bFAIL errors=") {
+        throw "Simulation reported FAIL in $LogPath"
+    }
+}
+
 Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_rtl_demo", "--out_dir", "tb/vectors") (Join-Path $LogDir "export_tiny_vectors.log")
 Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_int8_top", "--out_dir", "tb/vectors/tiny_int8_top") (Join-Path $LogDir "export_tiny_int8_top_vectors.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_mac_unit.vvp"), "rtl\mac_unit.v", "tb\verilog\tb_mac_unit.v") (Join-Path $LogDir "tb_mac_unit_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_mac_unit.vvp")) (Join-Path $LogDir "tb_mac_unit_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_mac_unit.vvp") (Join-Path $LogDir "tb_mac_unit_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_mac4_int8.vvp"), "rtl\mac4_int8.v", "tb\verilog\tb_mac4_int8.v") (Join-Path $LogDir "tb_mac4_int8_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_mac4_int8.vvp") (Join-Path $LogDir "tb_mac4_int8_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_bram_sp_pack4_i8.vvp"), "rtl\bram_sp_pack4_i8.v", "tb\verilog\tb_bram_sp_pack4_i8.v") (Join-Path $LogDir "tb_bram_sp_pack4_i8_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_bram_sp_pack4_i8.vvp") (Join-Path $LogDir "tb_bram_sp_pack4_i8_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_sat_int8.vvp"), "rtl\sat_int8.v", "tb\verilog\tb_sat_int8.v") (Join-Path $LogDir "tb_sat_int8_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_sat_int8.vvp")) (Join-Path $LogDir "tb_sat_int8_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_sat_int8.vvp") (Join-Path $LogDir "tb_sat_int8_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_requantize.vvp"), "rtl\requantize.v", "tb\verilog\tb_requantize.v") (Join-Path $LogDir "tb_requantize_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_requantize.vvp")) (Join-Path $LogDir "tb_requantize_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_requantize.vvp") (Join-Path $LogDir "tb_requantize_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_requantize_pipe.vvp"), "rtl\requantize_pipe.v", "tb\verilog\tb_requantize_pipe.v") (Join-Path $LogDir "tb_requantize_pipe_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_requantize_pipe.vvp")) (Join-Path $LogDir "tb_requantize_pipe_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_requantize_pipe.vvp") (Join-Path $LogDir "tb_requantize_pipe_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_fc_engine.vvp"), "rtl\fc_engine.v", "tb\verilog\tb_fc_engine.v") (Join-Path $LogDir "tb_fc_engine_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_fc_engine.vvp")) (Join-Path $LogDir "tb_fc_engine_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_fc_engine.vvp") (Join-Path $LogDir "tb_fc_engine_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine.vvp"), "rtl\qhar_top.v", "tb\verilog\tb_conv1d_engine.v") (Join-Path $LogDir "tb_conv1d_engine_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_conv1d_engine.vvp")) (Join-Path $LogDir "tb_conv1d_engine_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine.vvp") (Join-Path $LogDir "tb_conv1d_engine_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc.vvp"), "rtl\bram_sp.v", "rtl\conv1d_engine_mc.v", "tb\verilog\tb_conv1d_engine_mc.v") (Join-Path $LogDir "tb_conv1d_engine_mc_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_conv1d_engine_mc.vvp")) (Join-Path $LogDir "tb_conv1d_engine_mc_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4.vvp"), "rtl\bram_sp.v", "rtl\mac4_int8.v", "rtl\conv1d_engine_mc_pack4.v", "tb\verilog\tb_conv1d_engine_mc_pack4.v") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4_lb.vvp"), "rtl\bram_sp.v", "rtl\bram_sp_pack4_i8.v", "rtl\mac4_int8.v", "rtl\conv1d_engine_mc_pack4_lb.v", "tb\verilog\tb_conv1d_engine_mc_pack4_lb.v") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_lb_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4_lb.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_lb_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_gap_engine_mc.vvp"), "rtl\bram_sp.v", "rtl\gap_engine_mc.v", "tb\verilog\tb_gap_engine_mc.v") (Join-Path $LogDir "tb_gap_engine_mc_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_gap_engine_mc.vvp")) (Join-Path $LogDir "tb_gap_engine_mc_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_gap_engine_mc.vvp") (Join-Path $LogDir "tb_gap_engine_mc_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_depthwise_conv1d.vvp"), "rtl\depthwise_conv1d.v", "tb\verilog\tb_depthwise_conv1d.v") (Join-Path $LogDir "tb_depthwise_conv1d_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_depthwise_conv1d.vvp")) (Join-Path $LogDir "tb_depthwise_conv1d_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_depthwise_conv1d.vvp") (Join-Path $LogDir "tb_depthwise_conv1d_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_pointwise_conv1d.vvp"), "rtl\pointwise_conv1d.v", "tb\verilog\tb_pointwise_conv1d.v") (Join-Path $LogDir "tb_pointwise_conv1d_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_pointwise_conv1d.vvp")) (Join-Path $LogDir "tb_pointwise_conv1d_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_pointwise_conv1d.vvp") (Join-Path $LogDir "tb_pointwise_conv1d_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_top.vvp"), "rtl\qhar_top.v", "tb\verilog\tb_qhar_top.v") (Join-Path $LogDir "tb_qhar_top_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_top.vvp")) (Join-Path $LogDir "tb_qhar_top_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_top.vvp") (Join-Path $LogDir "tb_qhar_top_sim.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp"), "rtl\qhar_tiny_int8_top.v", "tb\verilog\tb_qhar_tiny_int8_top.v") (Join-Path $LogDir "tb_qhar_tiny_int8_top_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp")) (Join-Path $LogDir "tb_qhar_tiny_int8_top_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_tiny_int8_top.vvp") (Join-Path $LogDir "tb_qhar_tiny_int8_top_sim.log")
 
 Invoke-Logged $Iverilog @(
     "-g2012", "-I", "rtl",
     "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp"),
     "rtl\bram_sp.v",
+    "rtl\bram_sp_pack4_i8.v",
+    "rtl\mac4_int8.v",
     "rtl\conv1d_engine_mc.v",
+    "rtl\conv1d_engine_mc_pack4_lb.v",
     "rtl\requantize_pipe.v",
     "rtl\relu_vec.v",
     "rtl\gap_engine_mc.v",
@@ -77,4 +106,4 @@ Invoke-Logged $Iverilog @(
     "rtl\qhar_tiny_int8_top_mc.v",
     "tb\verilog\tb_qhar_tiny_int8_top_mc.v"
 ) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_compile.log")
-Invoke-Logged $Vvp @((Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp")) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_sim.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp") (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_sim.log")

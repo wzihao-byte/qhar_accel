@@ -14,14 +14,14 @@
 //   out:    out_ch * T_LEN + t                -> write port
 //
 // All read ports are synchronous (1-cycle latency: addr in cycle N, data
-// available in cycle N+1). The FSM uses a 3-cycle/tap schedule:
-//   TAP_ISSUE  -> TAP_WAIT -> TAP_CONSUME
-// followed by one ELEM_WRITE cycle per output element, plus a 3-cycle bias
-// fetch at the start of each element.
+// available in cycle N+1). The datapath now keeps one outstanding tap in
+// flight, so after the first fill cycle it issues one tap and consumes the
+// previous tap every cycle. This keeps the BRAM-friendly external memory
+// contract while avoiding the old 3-cycle/tap schedule.
 //
-// PAR_OUT and PAR_MAC are kept for backward parameter compatibility but are
-// not used; the engine processes one tap per three cycles to maximize the
-// chance of clean BRAM inference downstream.
+// PAR_OUT and PAR_MAC are kept for backward parameter compatibility. Wider
+// packed lanes are implemented in later engines; this scalar engine provides
+// the 1-tap/cycle baseline.
 
 module conv1d_engine_mc #(
     parameter C_IN       = 2,
@@ -69,19 +69,24 @@ module conv1d_engine_mc #(
     localparam STATE_BIAS_ISSUE = 4'd1;
     localparam STATE_BIAS_WAIT  = 4'd2;
     localparam STATE_BIAS_LATCH = 4'd3;
-    localparam STATE_TAP_ISSUE  = 4'd4;
-    localparam STATE_TAP_WAIT   = 4'd5;
-    localparam STATE_TAP_CONS   = 4'd6;
-    localparam STATE_ELEM_WRITE = 4'd7;
-    localparam STATE_DONE       = 4'd8;
+    localparam STATE_TAP_RUN    = 4'd4;
+    localparam STATE_ELEM_WRITE = 4'd5;
+    localparam STATE_DONE       = 4'd6;
+
+    localparam TOTAL_TAPS = C_IN * K;
 
     reg [3:0]  state;
     reg [31:0] out_ch;
     reg [31:0] t_idx;
-    reg [31:0] cur_in_ch;
-    reg [31:0] cur_k;
+    reg [31:0] issue_in_ch;
+    reg [31:0] issue_k;
+    reg [31:0] issue_count;
+    reg [31:0] consume_count;
     reg signed [ACC_WIDTH-1:0] acc;
-    reg                        in_t_valid_r;
+    reg                        tap_pipe_valid_s0;
+    reg                        tap_pipe_valid_s1;
+    reg                        tap_pipe_in_t_valid_s0;
+    reg                        tap_pipe_in_t_valid_s1;
 
     // Combinational helpers
     reg signed [31:0] in_t_w;
@@ -99,13 +104,13 @@ module conv1d_engine_mc #(
 
     always @(*) begin
         in_t_w          = $signed({1'b0, t_idx[30:0]}) * STRIDE
-                          + $signed({1'b0, cur_k[30:0]})
+                          + $signed({1'b0, issue_k[30:0]})
                           - PAD;
         in_t_valid_calc = (in_t_w >= 0) && (in_t_w < T_LEN);
-        act_addr_calc   = ($signed({1'b0, cur_in_ch[30:0]}) * T_LEN) + in_t_w;
+        act_addr_calc   = ($signed({1'b0, issue_in_ch[30:0]}) * T_LEN) + in_t_w;
         w_addr_calc     = (($signed({1'b0, out_ch[30:0]}) * C_IN
-                            + $signed({1'b0, cur_in_ch[30:0]})) * K)
-                          + $signed({1'b0, cur_k[30:0]});
+                            + $signed({1'b0, issue_in_ch[30:0]})) * K)
+                          + $signed({1'b0, issue_k[30:0]});
     end
 
     always @(posedge clk) begin
@@ -114,10 +119,15 @@ module conv1d_engine_mc #(
             done           <= 1'b0;
             out_ch         <= 32'd0;
             t_idx          <= 32'd0;
-            cur_in_ch      <= 32'd0;
-            cur_k          <= 32'd0;
+            issue_in_ch    <= 32'd0;
+            issue_k        <= 32'd0;
+            issue_count    <= 32'd0;
+            consume_count  <= 32'd0;
             acc            <= {ACC_WIDTH{1'b0}};
-            in_t_valid_r   <= 1'b0;
+            tap_pipe_valid_s0 <= 1'b0;
+            tap_pipe_valid_s1 <= 1'b0;
+            tap_pipe_in_t_valid_s0 <= 1'b0;
+            tap_pipe_in_t_valid_s1 <= 1'b0;
             act_rd_addr    <= {ACT_ADDR_W{1'b0}};
             weight_rd_addr <= {W_ADDR_W{1'b0}};
             bias_rd_addr   <= {B_ADDR_W{1'b0}};
@@ -131,11 +141,17 @@ module conv1d_engine_mc #(
                 STATE_IDLE: begin
                     done <= 1'b0;
                     if (start) begin
-                        out_ch    <= 32'd0;
-                        t_idx     <= 32'd0;
-                        cur_in_ch <= 32'd0;
-                        cur_k     <= 32'd0;
-                        state     <= STATE_BIAS_ISSUE;
+                        out_ch        <= 32'd0;
+                        t_idx         <= 32'd0;
+                        issue_in_ch   <= 32'd0;
+                        issue_k       <= 32'd0;
+                        issue_count   <= 32'd0;
+                        consume_count <= 32'd0;
+                        tap_pipe_valid_s0 <= 1'b0;
+                        tap_pipe_valid_s1 <= 1'b0;
+                        tap_pipe_in_t_valid_s0 <= 1'b0;
+                        tap_pipe_in_t_valid_s1 <= 1'b0;
+                        state         <= STATE_BIAS_ISSUE;
                     end
                 end
 
@@ -149,43 +165,53 @@ module conv1d_engine_mc #(
                 end
 
                 STATE_BIAS_LATCH: begin
-                    acc       <= bias_rd_data;
-                    cur_in_ch <= 32'd0;
-                    cur_k     <= 32'd0;
-                    state     <= STATE_TAP_ISSUE;
+                    acc            <= bias_rd_data;
+                    issue_in_ch    <= 32'd0;
+                    issue_k        <= 32'd0;
+                    issue_count    <= 32'd0;
+                    consume_count  <= 32'd0;
+                    tap_pipe_valid_s0 <= 1'b0;
+                    tap_pipe_valid_s1 <= 1'b0;
+                    tap_pipe_in_t_valid_s0 <= 1'b0;
+                    tap_pipe_in_t_valid_s1 <= 1'b0;
+                    state          <= STATE_TAP_RUN;
                 end
 
-                STATE_TAP_ISSUE: begin
-                    if (in_t_valid_calc) begin
-                        act_rd_addr  <= act_addr_calc[ACT_ADDR_W-1:0];
-                        in_t_valid_r <= 1'b1;
-                    end else begin
-                        act_rd_addr  <= {ACT_ADDR_W{1'b0}};
-                        in_t_valid_r <= 1'b0;
-                    end
-                    weight_rd_addr <= w_addr_calc[W_ADDR_W-1:0];
-                    state          <= STATE_TAP_WAIT;
-                end
-
-                STATE_TAP_WAIT: begin
-                    state <= STATE_TAP_CONS;
-                end
-
-                STATE_TAP_CONS: begin
-                    if (in_t_valid_r) begin
-                        acc <= acc + product_ext;
-                    end
-                    if (cur_k == K-1) begin
-                        cur_k <= 32'd0;
-                        if (cur_in_ch == C_IN-1) begin
+                STATE_TAP_RUN: begin
+                    if (tap_pipe_valid_s1) begin
+                        consume_count <= consume_count + 32'd1;
+                        if (tap_pipe_in_t_valid_s1) begin
+                            acc <= acc + product_ext;
+                        end
+                        if (consume_count == TOTAL_TAPS-1) begin
                             state <= STATE_ELEM_WRITE;
+                        end
+                    end
+
+                    tap_pipe_valid_s1 <= tap_pipe_valid_s0;
+                    tap_pipe_in_t_valid_s1 <= tap_pipe_in_t_valid_s0;
+                    if (issue_count < TOTAL_TAPS) begin
+                        if (in_t_valid_calc) begin
+                            act_rd_addr <= act_addr_calc[ACT_ADDR_W-1:0];
                         end else begin
-                            cur_in_ch <= cur_in_ch + 32'd1;
-                            state     <= STATE_TAP_ISSUE;
+                            act_rd_addr <= {ACT_ADDR_W{1'b0}};
+                        end
+                        weight_rd_addr <= w_addr_calc[W_ADDR_W-1:0];
+                        tap_pipe_valid_s0 <= 1'b1;
+                        tap_pipe_in_t_valid_s0 <= in_t_valid_calc;
+                        issue_count <= issue_count + 32'd1;
+
+                        if (issue_k == K-1) begin
+                            issue_k <= 32'd0;
+                            if (issue_in_ch != C_IN-1) begin
+                                issue_in_ch <= issue_in_ch + 32'd1;
+                            end
+                        end else begin
+                            issue_k <= issue_k + 32'd1;
                         end
                     end else begin
-                        cur_k <= cur_k + 32'd1;
-                        state <= STATE_TAP_ISSUE;
+                        tap_pipe_valid_s0 <= 1'b0;
+                        tap_pipe_in_t_valid_s0 <= 1'b0;
                     end
                 end
 
@@ -193,8 +219,14 @@ module conv1d_engine_mc #(
                     out_wr_en   <= 1'b1;
                     out_wr_addr <= ((out_ch * T_LEN) + t_idx);
                     out_wr_data <= acc;
-                    cur_in_ch   <= 32'd0;
-                    cur_k       <= 32'd0;
+                    issue_in_ch <= 32'd0;
+                    issue_k     <= 32'd0;
+                    issue_count <= 32'd0;
+                    consume_count <= 32'd0;
+                    tap_pipe_valid_s0 <= 1'b0;
+                    tap_pipe_valid_s1 <= 1'b0;
+                    tap_pipe_in_t_valid_s0 <= 1'b0;
+                    tap_pipe_in_t_valid_s1 <= 1'b0;
                     if (t_idx == T_LEN-1) begin
                         t_idx <= 32'd0;
                         if (out_ch == C_OUT-1) begin

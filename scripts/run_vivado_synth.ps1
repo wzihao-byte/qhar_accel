@@ -57,7 +57,13 @@ $ExtraArgs += "TOP=$Top"
 $ExtraArgs += "CLOCK_PERIOD_NS=$ClockPeriodNs"
 
 Write-Host "[run_vivado_synth] Running: vivado -mode batch -source $TclPath -tclargs $($ExtraArgs -join ' ')"
-& $VivadoExe -mode batch -source $TclPath -tclargs @ExtraArgs *>&1 | Tee-Object -FilePath $LogPath
+$ArgsList = @("-mode", "batch", "-source", $TclPath, "-tclargs") + $ExtraArgs
+$env:TOP = $Top
+$env:CLOCK_PERIOD_NS = "$ClockPeriodNs"
+if ($Part -ne "") {
+    $env:PART = $Part
+}
+& $VivadoExe @ArgsList *>&1 | Tee-Object -FilePath $LogPath
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[run_vivado_synth] vivado exited with code $LASTEXITCODE; not claiming success."
     if (-not $SkipParse) {

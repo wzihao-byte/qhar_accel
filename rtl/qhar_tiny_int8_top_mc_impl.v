@@ -1,0 +1,87 @@
+`timescale 1ns/1ps
+
+// qhar_tiny_int8_top_mc_impl
+// --------------------------
+// Implementation-oriented wrapper with a reduced top-level IO footprint.
+// It keeps runtime configuration loadable through a serial 48-bit shift path:
+//   {cfg_addr[15:0], cfg_wdata[31:0]}
+// A one-cycle cfg_commit pulse writes the shifted word to cfg_target.
+
+module qhar_tiny_int8_top_mc_impl #(
+    parameter C_IN           = 90,
+    parameter T_IN           = 250,
+    parameter C1             = 16,
+    parameter K1             = 5,
+    parameter C2             = 32,
+    parameter K2             = 3,
+    parameter NUM_CLASSES    = 7,
+    parameter DATA_WIDTH     = 8,
+    parameter ACC_WIDTH      = 32,
+    parameter PAR_OUT        = 1,
+    parameter PAR_MAC        = 4,
+    parameter CFG_ADDR_WIDTH = 16
+) (
+    input  wire clk,
+    input  wire rst,
+    input  wire start,
+    input  wire cfg_shift,
+    input  wire cfg_bit,
+    input  wire cfg_commit,
+    input  wire [2:0] cfg_target,
+    output wire done,
+    output wire output_valid,
+    output wire [2:0] class_out,
+    output wire [7:0] result_hash
+);
+
+    reg [47:0] cfg_shift_reg;
+
+    wire [CFG_ADDR_WIDTH-1:0] cfg_addr;
+    wire signed [ACC_WIDTH-1:0] cfg_wdata;
+    wire signed [ACC_WIDTH-1:0] logit0_out;
+    wire signed [ACC_WIDTH-1:0] logit1_out;
+    wire signed [ACC_WIDTH-1:0] logit2_out;
+
+    assign cfg_addr  = cfg_shift_reg[47:32];
+    assign cfg_wdata = cfg_shift_reg[31:0];
+    assign result_hash = logit0_out[7:0] ^ logit1_out[15:8] ^ logit2_out[23:16] ^
+                         {5'b0, class_out};
+
+    always @(posedge clk) begin
+        if (rst) begin
+            cfg_shift_reg <= 48'd0;
+        end else if (cfg_shift) begin
+            cfg_shift_reg <= {cfg_shift_reg[46:0], cfg_bit};
+        end
+    end
+
+    qhar_tiny_int8_top_mc #(
+        .C_IN(C_IN),
+        .T_IN(T_IN),
+        .C1(C1),
+        .K1(K1),
+        .C2(C2),
+        .K2(K2),
+        .NUM_CLASSES(NUM_CLASSES),
+        .DATA_WIDTH(DATA_WIDTH),
+        .ACC_WIDTH(ACC_WIDTH),
+        .PAR_OUT(PAR_OUT),
+        .PAR_MAC(PAR_MAC),
+        .CFG_ADDR_WIDTH(CFG_ADDR_WIDTH)
+    ) core (
+        .clk(clk),
+        .rst(rst),
+        .start(start),
+        .cfg_we(cfg_commit),
+        .cfg_target(cfg_target),
+        .cfg_addr(cfg_addr),
+        .cfg_wdata(cfg_wdata),
+        .done(done),
+        .output_valid(output_valid),
+        .class_out(class_out),
+        .logit0_out(logit0_out),
+        .logit1_out(logit1_out),
+        .logit2_out(logit2_out)
+    );
+
+endmodule

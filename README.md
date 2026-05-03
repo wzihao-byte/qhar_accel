@@ -101,6 +101,13 @@ so weights remain runtime-loadable rather than fixed `$readmemh` ROMs. This is
 the L1/L2 storage refactor intended to let Vivado infer block RAM instead of
 large FF/MUX fabrics.
 
+The current Conv1 path goes one step further for throughput without returning
+to a full im2col buffer. `conv1d_engine_mc_pack4_lb` keeps a small current-time
+line/window buffer, forms the active four-lane INT8 activation pack only when a
+MAC group is issued, and feeds `mac4_int8` with packed Conv1 weights from
+`bram_sp_pack4_i8`. `PAR_MAC=4` is now wired through the main multi-cycle top,
+but complete activation im2col packs are not materialized into BRAM.
+
 ![MAC budget per layer](reports/figures/14_mac_breakdown.png)
 
 *Figure 2. Multiply-accumulate budget per layer for TinyCSIConvNet. The first
@@ -215,6 +222,8 @@ deterministic test vectors.*
 | Module | Test | Max error | Mismatches | Status |
 | --- | --- | ---: | ---: | --- |
 | `mac_unit` | signed multiply-add unit | 0 | 0 | PASS |
+| `mac4_int8` | four-lane signed INT8 packed multiply-add unit | 0 | 0 | PASS |
+| `bram_sp_pack4_i8` | scalar-write and packed-read 4xINT8 memory | 0 | 0 | PASS |
 | `sat_int8` | signed INT32 to INT8 saturation | 0 | 0 | PASS |
 | `requantize` | signed multiplier-shift requantization | 0 | 0 | PASS |
 | `fc_engine` | tiny FC vector | 0 | 0 | PASS |
@@ -222,11 +231,13 @@ deterministic test vectors.*
 | `depthwise_conv1d` | same-length depthwise Conv1D vector | 0 | 0 | PASS |
 | `pointwise_conv1d` | 1x1 channel-mixing Conv1D vector | 0 | 0 | PASS |
 | `requantize_pipe` | 4-stage signed requantization pipeline | 0 | 0 | PASS |
-| `conv1d_engine_mc` | BRAM-port multi-cycle Conv1D engine | pending rerun | pending rerun | PENDING |
-| `gap_engine_mc` | BRAM-port average-over-time GAP engine | pending rerun | pending rerun | PENDING |
+| `conv1d_engine_mc` | BRAM-port multi-cycle Conv1D engine | 0 | 0 | PASS |
+| `conv1d_engine_mc_pack4` | packed4 Conv1D engine with prepacked activations | 0 | 0 | PASS |
+| `conv1d_engine_mc_pack4_lb` | packed4 Conv1D engine with line/window buffer | 0 | 0 | PASS |
+| `gap_engine_mc` | BRAM-port average-over-time GAP engine | 0 | 0 | PASS |
 | `qhar_top` | Conv1D/ReLU/GAP/FC integration vector | 0 | 0 | PASS |
 | `qhar_tiny_int8_top` | full tiny INT8 Conv/ReLU/Conv/ReLU/GAP/FC datapath | 0 | 0 | PASS |
-| `qhar_tiny_int8_top_mc` | BRAM-friendly multi-cycle INT8 TinyCSIConvNet datapath | pending rerun | pending rerun | PENDING |
+| `qhar_tiny_int8_top_mc` | BRAM-friendly multi-cycle INT8 TinyCSIConvNet datapath | 0 | 0 | PASS |
 
 The Icarus workflow additionally exercises `tb_sat_int8`, `tb_requantize`,
 `tb_depthwise_conv1d`, and `tb_pointwise_conv1d` for the HWTcnCSI arithmetic
@@ -240,11 +251,12 @@ now compares every layer boundary, not only final logits:
 `gap_sum_int32`, `gap_int8`, `fc_acc_int32`, and `logits`.
 
 The BRAM-port refactor updates `tb_conv1d_engine_mc`,
-`tb_gap_engine_mc`, and `tb_qhar_tiny_int8_top_mc` to instantiate `bram_sp`
-memories around the engines. This machine did not have Icarus Verilog
-installed when the refactor was committed, so those three rows are marked
-pending until `scripts/run_iverilog.ps1` is rerun in the normal verification
-environment.
+`tb_gap_engine_mc`, `tb_qhar_tiny_int8_top_mc`, and the packed4 Conv1 benches
+to instantiate BRAM-style memories around the engines. A May 4, 2026 rerun
+with Icarus Verilog 12.0 passes all rows above. The BRAM-port module benches
+now drive configuration, start, and scan signals away from the sampling edge to
+avoid simulator races, and `scripts/run_iverilog.ps1` treats any logged `FAIL`
+as a hard script failure.
 
 ### RTL Debug and Fix Log
 
@@ -386,26 +398,60 @@ observability, but storage architecture. Large packed activation, weight, and
 intermediate arrays were inferred as registers and muxes instead of BRAM-style
 read-port memories.
 
-The checked RTL now contains the first storage fix:
+The checked RTL now contains the storage fix plus the first packed4 throughput
+step:
 
 | Change | Files | Purpose |
 | --- | --- | --- |
 | Shared synchronous memory template | `rtl/bram_sp.v` | Give Vivado a compact RAM inference pattern with one read and one write port. |
+| Packed4 synchronous memory template | `rtl/bram_sp_pack4_i8.v` | Allow scalar runtime loading while reading four INT8 lanes per Conv1 MAC group, with per-output-channel padding. |
 | Conv/GAP addr-data ports | `rtl/conv1d_engine_mc.v`, `rtl/gap_engine_mc.v` | Remove whole-array module ports and schedule one memory read per tap/element. |
+| Conv1 packed4 line/window engine | `rtl/conv1d_engine_mc_pack4_lb.v`, `rtl/mac4_int8.v` | Generate the current four-lane activation pack at time `t` and avoid storing a full activation im2col expansion. |
 | BRAM-port FC engine | `rtl/fc_engine_bram.v` | Let the top-level FC stage read pooled features, weights, and biases through the same storage style. |
 | DSP inference hints | `rtl/conv1d_engine_mc.v`, `rtl/fc_engine_bram.v` | Mark signed INT8 multiply products with Vivado `use_dsp` attributes. |
-| BRAM-backed top integration | `rtl/qhar_tiny_int8_top_mc.v` | Store inputs, weights, activations, accumulators, GAP buffers, and FC outputs in explicit RAM banks. |
+| BRAM-backed top integration | `rtl/qhar_tiny_int8_top_mc.v` | Store inputs, weights, activations, accumulators, GAP buffers, and FC outputs in explicit RAM banks, with Conv1 using `PAR_MAC=4`. |
 | Script/testbench updates | `scripts/run_iverilog.ps1`, `scripts/run_vivado_synth.tcl`, `tb/verilog/*_mc.v` | Compile the new storage modules and verify the new addr/data interfaces. |
 
-Post-refactor synthesis has not yet been run. The next Vivado run should be
-treated as the real resource check for whether BRAM inference replaces the
-previous FF/MUX explosion.
+Post-refactor synthesis was rerun on May 1, 2026 with Vivado 2025.2 for
+`qhar_tiny_int8_top_mc_synth`, `xc7a35tcpg236-1`, and a 10 ns target clock.
+`synth_design`, `report_utilization`, and `report_timing_summary` all
+completed with `0 errors` and `0 critical warnings`. The result confirms the
+resource goal: Vivado now infers block RAM for the large stage buffers instead
+of exploding them into FF/MUX fabrics.
 
-The expected compute latency of the BRAM-port controller is now explicit. The
-first refactor favors clean BRAM inference over throughput: each Conv/FC MAC
-tap uses an issue/wait/consume schedule for synchronous memories. With
+| Evidence item | Post-refactor value | Interpretation |
+| --- | ---: | --- |
+| `synth_design` elapsed time | 0:00:41 | Down from 2:20:57 pre-refactor |
+| Peak Vivado memory | about 1.78 GB | Down from 17.05 GB pre-refactor |
+| LUT | 1,658 / 20,800 | 7.97% of Artix-7 35T LUT budget |
+| FF | 1,557 / 41,600 | 3.74% of FF budget |
+| DSP48E1 | 13 / 90 | 14.44% of DSP budget |
+| Block RAM tile | 25.5 / 50 | 51.00% of BRAM budget |
+| WNS at 10 ns | +0.769 ns | Post-synthesis timing meets the 100 MHz target |
+| Estimated Fmax | about 108.3 MHz | Based on parsed post-synthesis timing |
+
+The full observable synthesis wrapper has too many package I/O pins for
+implementation because it exposes the parallel configuration bus and three
+32-bit logits. For place-and-route evidence, `qhar_tiny_int8_top_mc_impl`
+keeps runtime loading through a serial 48-bit `{cfg_addr, cfg_wdata}` shift
+path and exposes an 8-bit result hash. With that implementation wrapper,
+`opt_design`, `place_design`, and `route_design` complete on
+`xc7a35tcpg236-1` at the same 10 ns constraint:
+
+| Routed evidence item | Value | Interpretation |
+| --- | ---: | --- |
+| LUT | 1,586 / 20,800 | 7.63% of Artix-7 35T LUT budget |
+| FF | 1,538 / 41,600 | 3.70% of FF budget |
+| DSP48E1 | 13 / 90 | 14.44% of DSP budget |
+| Block RAM tile | 25.5 / 50 | 51.00% of BRAM budget |
+| Routed WNS at 10 ns | +0.686 ns | Routed timing meets the 100 MHz target |
+| Routed WHS | +0.020 ns | No hold violations |
+
+For the May 1 BRAM-port baseline, the expected compute latency is explicit.
+That first refactor favors clean BRAM inference over throughput: each Conv/FC
+MAC tap uses an issue/wait/consume schedule for synchronous memories. With
 `T=250`, `C_IN=90`, `C1=16`, `C2=32`, `K1=5`, `K2=3`, and `NUM_CLASSES=7`,
-the main inference work is approximately:
+the baseline inference work is approximately:
 
 | Stage | Approximate cycles |
 | --- | ---: |
@@ -413,14 +459,63 @@ the main inference work is approximately:
 | Conv1 requant/ReLU stream | about 20k-25k |
 | Conv2 BRAM-port MACs: `32 * 250 * (3 * 16 * 3 + small FSM overhead)` | about 1.2M |
 | Conv2 requant/ReLU stream | about 40k-50k |
-| GAP BRAM-port average | about 240k |
+| GAP BRAM-port average plus sequential divide | about 241k |
 | FC BRAM-port MACs | about 700 |
 | Total, excluding configuration writes | about 6.9M |
 
-This is an intentional latency-for-area tradeoff compared with a monolithic
-parallel datapath. The pre-refactor full-size result showed that MAC reuse
-alone was not enough; the checked RTL now changes memory inference first, and
-the next evidence step is to rerun simulation and synthesis.
+### Packed4 Window-Buffer Conv1 Log (May 4, 2026)
+
+The latest run replaces the scalar Conv1 inner loop with a four-lane packed
+MAC while keeping the light-resource direction: the engine creates the current
+activation window at time `t` and does not store a full im2col activation
+expansion. Vivado 2025.2 synthesis was rerun for
+`qhar_tiny_int8_top_mc_impl`, `xc7a35tcpg236-1`, and a 10 ns target clock.
+
+| Evidence item | Latest value | Interpretation |
+| --- | ---: | --- |
+| `synth_design` elapsed time | about 0:01:10 | Still fast enough for architecture iteration |
+| Peak Vivado memory | about 1.83 GB | Storage remains controlled after packed4 Conv1 |
+| LUT | 4,224 / 20,800 | 20.31% of Artix-7 35T LUT budget |
+| FF | 6,461 / 41,600 | 15.53% of FF budget |
+| DSP48E1 | 15 / 90 | 16.67% of DSP budget |
+| Block RAM tile | 11.5 / 50 | 23.00% of BRAM budget |
+| WNS at 10 ns | -5.727 ns | New Conv1 packed MAC path needs another pipeline cut |
+| Estimated Fmax | about 63.6 MHz | Parsed post-synthesis estimate |
+
+The same implementation wrapper completed `opt_design`, `place_design`, and
+`route_design`. The package I/O issue is avoided by the serial configuration
+shift path and 8-bit result hash.
+
+| Routed evidence item | Latest value | Interpretation |
+| --- | ---: | --- |
+| LUT | 4,093 / 20,800 | 19.68% of Artix-7 35T LUT budget |
+| FF | 6,495 / 41,600 | 15.61% of FF budget |
+| DSP48E1 | 15 / 90 | 16.67% of DSP budget |
+| Block RAM tile | 11.5 / 50 | 23.00% of BRAM budget |
+| IOB | 22 / 106 | 20.75% of package I/O budget |
+| Routed WNS at 10 ns | -6.375 ns | Routed timing is not 100 MHz clean yet |
+| Routed WHS | +0.060 ns | No hold violations |
+| Estimated routed Fmax | about 61 MHz | Equivalent clock from 10 ns plus 6.375 ns WNS |
+
+The estimated inference work after the packed4 Conv1 change is:
+
+| Stage | Approximate cycles |
+| --- | ---: |
+| Conv1 window-buffer fill plus packed4 MAC groups | about 589k |
+| Conv1 requant/ReLU stream | overlapped, final drain only |
+| Conv2 scalar BRAM-port MACs | about 432k |
+| Conv2 requant/ReLU stream plus GAP accumulation | overlapped, final drain only |
+| GAP sequential divide and writes | about 1.1k |
+| FC BRAM-port MACs | about 700 |
+| Total, excluding configuration writes | about 1.02M |
+
+The packed4/window-buffer direction is therefore doing the intended job:
+estimated latency falls from about 6.9M cycles to about 1.02M cycles, and BRAM
+tile use falls from 25.5 to 11.5 because full activation packs are not stored.
+The cost is a wider Conv1 timing path. The current routed worst path is inside
+`core/u_conv1_engine`, from a packed group/window pipeline register into
+`acc_reg`; the next RTL milestone is to pipeline group selection, `mac4_int8`,
+and accumulation so the design can recover the 100 MHz target.
 
 ### Difficulty Log From This Run
 
@@ -431,6 +526,7 @@ This synthesis experiment exposed several practical issues worth recording:
 | Unobservable top risk | Earlier top-level synthesis could collapse into a near-empty smoke test when final logits were not externally observable. | Always synthesize an observable wrapper with `done`, `output_valid`, `class_out`, and final logits. |
 | Full-size memory explosion | The MC top preserved computation, but packed internal arrays mapped to hundreds of thousands of FFs and muxes. | Replace large internal arrays with BRAM/ROM-style memories and narrow read/write ports. |
 | BRAM refactor tradeoff | The new addr/data design schedules synchronous reads conservatively, so latency rises relative to the previous PAR_MAC estimate. | First make storage fit; recover throughput later with dual-port banking, ping-pong buffers, and wider scheduled read lanes. |
+| Packed4 Conv1 timing | The line/window-buffer Conv1 path reduces cycles and BRAM, but the routed worst path now crosses packed lane selection, MAC, and accumulation logic. | Add another pipeline stage before treating the packed4 design as 100 MHz clean. |
 | Vivado runtime opacity | Vivado spawned worker processes and spent a long time inside cross-boundary optimization and post-synth netlist preparation. | Treat `synth_design` logs as first-class evidence; do not wait indefinitely for reporting when the netlist is already clearly infeasible. |
 | Formal timing report had low marginal value | Because LUT/FF pressure was already tens of times above the target budget, WNS/Fmax would not change the architectural conclusion. | Stop before more heavy reporting when the synthesis log already answers the experiment question. |
 
@@ -447,38 +543,37 @@ INT8 quantization via `scripts/run_quant.ps1`, export RTL test vectors via
 `scripts/run_ut_har_hw_tcn_compare.ps1`, and run RTL simulation via
 `scripts/run_iverilog.ps1`. Multi-seed UT-HAR evaluation is invoked with
 `scripts/run_ut_har_multiseed_compare.ps1`. Vivado synthesis, when available,
-is invoked with `scripts/run_vivado_synth.ps1`.
+is invoked with `scripts/run_vivado_synth.ps1`, and the implementation wrapper
+can be routed with `scripts/run_vivado_impl.ps1` after synthesis writes a DCP.
 
 ## 12. Limitations
 
 The first version uses a tiny model and a research RTL demonstration path.
 There is no physical FPGA board or live CSI capture pipeline. Vivado synthesis
 has run through `synth_design` on an observable full-size multi-cycle top
-before the BRAM-port refactor, but that result was a correctness/evidence
-milestone, not a timing-closed or area-feasible implementation. The current
-BRAM-friendly RTL still needs fresh Icarus and Vivado runs in a machine with
-the required tools installed. The reported synthetic-dataset
-accuracy of 1.0000 reflects only the synthetic debug split and is not a
-real-world claim. RTL simulation checks selected vectors; full accuracy is
-checked in the Python INT8 golden model. GRU, LSTM, Transformer, Mamba,
-attention, and point-cloud graph models are out of scope for this first
+before and after the BRAM-port refactor, and the packed4 implementation
+wrapper has completed place-and-route. The latest packed4/window-buffer design
+is area-feasible on the selected Artix-7 35T-scale part, but does not yet meet
+the 10 ns timing target after route; it is closer to a 60 MHz implementation
+until the Conv1 packed MAC path is pipelined further. The reported
+synthetic-dataset accuracy of 1.0000 reflects only the synthetic debug split
+and is not a real-world claim. RTL simulation checks selected vectors; full
+accuracy is checked in the Python INT8 golden model. GRU, LSTM, Transformer,
+Mamba, attention, and point-cloud graph models are out of scope for this first
 accelerator.
 
 ## 13. Next Milestones
 
-The next hardware step is to validate the BRAM-port refactor: rerun
-`scripts/run_iverilog.ps1`, then rerun `synth_design`,
-`report_utilization`, and `report_timing_summary` for
-`qhar_tiny_int8_top_mc_synth`. If utilization is now in range, the follow-up
-optimization is throughput: add dual-port/banked memories, ping-pong
-activation buffers, and scheduled multi-lane reads, while auditing that Vivado
-honors the existing DSP hints on the MAC products. Only after synthesis
-utilization fits the target device and timing is plausible should the project
-move to `opt_design`, `place_design`, and `route_design`. Software next steps
-are to improve UT-HAR robustness through
-repeated runs or cross-validation, add quantization-aware training, explore
-INT4 and mixed-precision quantization, and prepare a path toward FPGA
-deployment with live or replayed CSI streams.
+The next hardware step is to pipeline the Conv1 packed4 accumulation path so
+the design can recover the 100 MHz timing target. After that, continue
+throughput and board-integration work with dual-port/banked memories,
+ping-pong activation buffers, and scheduled multi-lane reads while auditing
+that Vivado honors the DSP hints on the MAC products. The implementation
+wrapper should also be evolved into a real board or AXI-facing load/control
+interface before bitstream-oriented work. Software next steps are to improve
+UT-HAR robustness through repeated runs or cross-validation, add
+quantization-aware training, explore INT4 and mixed-precision quantization,
+and prepare a path toward FPGA deployment with live or replayed CSI streams.
 
 ## 14. Documentation
 

@@ -109,16 +109,17 @@ module tb_gap_engine_mc;
         @(posedge clk);
 
         for (idx = 0; idx < ACT_DEPTH; idx = idx + 1) begin
+            @(negedge clk);
             load_act_we   = 1'b1;
             load_act_addr = idx[ACT_ADDR_W-1:0];
             load_act_data = act_ref[idx];
-            @(posedge clk);
         end
+        @(negedge clk);
         load_act_we = 1'b0;
 
-        @(posedge clk);
+        @(negedge clk);
         start = 1'b1;
-        @(posedge clk);
+        @(negedge clk);
         start = 1'b0;
 
         timeout = 0;
@@ -134,6 +135,7 @@ module tb_gap_engine_mc;
 
         @(posedge clk);
         for (idx = 0; idx < OUT_DEPTH; idx = idx + 1) begin
+            @(negedge clk);
             scan_addr = idx[OUT_ADDR_W-1:0];
             @(posedge clk);
             #1;

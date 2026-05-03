@@ -117,7 +117,9 @@ streaming Conv1D and top-level engines are complete.
 `scripts/run_iverilog.ps1` writes compile and simulation logs under
 `reports/rtl_compare/`. These logs are intended to support a portfolio-style
 evidence trail: each module should have a named test, mismatch count, and PASS
-or FAIL status.
+or FAIL status. The script now treats any logged `FAIL` as a hard workflow
+failure, because Verilog `$display("FAIL ...")` output does not necessarily
+make `vvp` return a non-zero exit code.
 
 The script runs the existing tests:
 

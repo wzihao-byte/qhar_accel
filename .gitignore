@@ -62,11 +62,13 @@ reports/rtl_compare/iverilog/
 reports/rtl_compare/*.log
 reports/rtl_compare/*.vvp
 reports/synthesis/*.dcp
+reports/implementation/*.dcp
 
 # Vivado generated state
 .Xil/
 **/.Xil/
 *.jou
+clockInfo.txt
 dfx_runtime.txt
 
 # Test vectors (large hex files)

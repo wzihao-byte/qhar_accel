@@ -18,6 +18,11 @@ foreach arg $argv {
         set $key $value
     }
 }
+foreach key {PART TOP CLOCK_PERIOD_NS} {
+    if {[info exists env($key)] && $env($key) ne ""} {
+        set $key $env($key)
+    }
+}
 
 if {![info exists PART]} {
     set PART "xc7a35tcpg236-1"
@@ -32,7 +37,9 @@ if {![info exists CLOCK_PERIOD_NS]} {
 set rtl_dir [file join $repo_root "rtl"]
 set rtl_files [list \
     [file join $rtl_dir "bram_sp.v"] \
+    [file join $rtl_dir "bram_sp_pack4_i8.v"] \
     [file join $rtl_dir "mac_unit.v"] \
+    [file join $rtl_dir "mac4_int8.v"] \
     [file join $rtl_dir "relu.v"] \
     [file join $rtl_dir "global_avg_pool.v"] \
     [file join $rtl_dir "fc_engine.v"] \
@@ -43,6 +50,8 @@ set rtl_files [list \
     [file join $rtl_dir "relu_vec.v"] \
     [file join $rtl_dir "gap_engine_mc.v"] \
     [file join $rtl_dir "conv1d_engine_mc.v"] \
+    [file join $rtl_dir "conv1d_engine_mc_pack4.v"] \
+    [file join $rtl_dir "conv1d_engine_mc_pack4_lb.v"] \
     [file join $rtl_dir "depthwise_conv1d.v"] \
     [file join $rtl_dir "pointwise_conv1d.v"] \
     [file join $rtl_dir "qhar_top.v"] \
@@ -50,6 +59,7 @@ set rtl_files [list \
     [file join $rtl_dir "qhar_tiny_int8_top_synth.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top_mc.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top_mc_synth.v"] \
+    [file join $rtl_dir "qhar_tiny_int8_top_mc_impl.v"] \
 ]
 
 puts "Reading RTL from $rtl_dir"

@@ -167,32 +167,35 @@ module tb_conv1d_engine_mc;
         @(posedge clk);
 
         for (idx = 0; idx < ACT_DEPTH; idx = idx + 1) begin
+            @(negedge clk);
             load_act_we   = 1'b1;
             load_act_addr = idx[ACT_ADDR_W-1:0];
             load_act_data = act_ref[idx];
-            @(posedge clk);
         end
+        @(negedge clk);
         load_act_we = 1'b0;
 
         for (idx = 0; idx < W_DEPTH; idx = idx + 1) begin
+            @(negedge clk);
             load_w_we   = 1'b1;
             load_w_addr = idx[W_ADDR_W-1:0];
             load_w_data = w_ref[idx];
-            @(posedge clk);
         end
+        @(negedge clk);
         load_w_we = 1'b0;
 
         for (idx = 0; idx < B_DEPTH; idx = idx + 1) begin
+            @(negedge clk);
             load_b_we   = 1'b1;
             load_b_addr = idx[B_ADDR_W-1:0];
             load_b_data = b_ref[idx];
-            @(posedge clk);
         end
+        @(negedge clk);
         load_b_we = 1'b0;
 
-        @(posedge clk);
+        @(negedge clk);
         start = 1'b1;
-        @(posedge clk);
+        @(negedge clk);
         start = 1'b0;
 
         timeout = 0;
@@ -208,6 +211,7 @@ module tb_conv1d_engine_mc;
 
         @(posedge clk);
         for (idx = 0; idx < OUT_DEPTH; idx = idx + 1) begin
+            @(negedge clk);
             scan_addr = idx[OUT_ADDR_W-1:0];
             @(posedge clk);
             #1;
