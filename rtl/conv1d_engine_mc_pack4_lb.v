@@ -62,6 +62,9 @@ module conv1d_engine_mc_pack4_lb #(
     localparam STATE_ELEM_WRITE = 4'd6;
     localparam STATE_DONE       = 4'd7;
 
+    localparam GROUP_AW = (TAP_GROUPS <= 1) ? 1 : $clog2(TAP_GROUPS);
+    localparam TAP_AW   = (TOTAL_TAPS <= 1) ? 1 : $clog2(TOTAL_TAPS);
+
     reg [3:0]  state;
     reg [31:0] out_ch;
     reg [31:0] t_idx;
@@ -84,34 +87,48 @@ module conv1d_engine_mc_pack4_lb #(
 
     reg             pipe_valid_s0;
     reg             pipe_valid_s1;
-    reg [31:0]      pipe_group_s0;
-    reg [31:0]      pipe_group_s1;
+    reg [GROUP_AW-1:0] pipe_group_s0;
+    reg [GROUP_AW-1:0] pipe_group_s1;
+    reg [TAP_AW-1:0]   pipe_tap_base_s0;
+    reg [TAP_AW-1:0]   pipe_tap_base_s1;
     reg [LANES-1:0] pipe_mask_s0;
     reg [LANES-1:0] pipe_mask_s1;
+
+    reg                             mac_in_valid;
+    reg  [LANES*DATA_WIDTH-1:0]     mac_act_pack;
+    reg  [LANES*DATA_WIDTH-1:0]     mac_weight_pack;
+    reg  [LANES-1:0]                mac_valid_mask;
+    wire                            mac_out_valid;
 
     reg signed [31:0] in_t_w;
     reg signed [31:0] act_addr_calc;
     reg               in_t_valid_calc;
 
-    reg  [LANES*DATA_WIDTH-1:0] act_pack_for_mac;
     wire signed [ACC_WIDTH-1:0] mac_sum;
-    wire signed [ACC_WIDTH-1:0] acc_next;
+    wire signed [ACC_WIDTH-1:0] mac_acc_unused;
     wire [LANES-1:0]            issue_mask;
+    wire [TAP_AW-1:0]           issue_tap_base;
 
     assign busy = (state != STATE_IDLE) && (state != STATE_DONE);
     assign issue_mask = lane_mask(issue_group);
+    assign issue_tap_base = (issue_group * LANES);
 
     mac4_int8 #(
         .DATA_WIDTH(DATA_WIDTH),
         .ACC_WIDTH(ACC_WIDTH),
-        .LANES(LANES)
+        .LANES(LANES),
+        .PIPELINE(1)
     ) u_mac4 (
-        .acc_in(acc),
-        .act_pack(act_pack_for_mac),
-        .weight_pack(weight_pack_rd_data),
-        .valid_mask(pipe_mask_s1),
+        .clk(clk),
+        .rst(rst),
+        .in_valid(mac_in_valid),
+        .acc_in({ACC_WIDTH{1'b0}}),
+        .act_pack(mac_act_pack),
+        .weight_pack(mac_weight_pack),
+        .valid_mask(mac_valid_mask),
         .mac_sum(mac_sum),
-        .acc_out(acc_next)
+        .acc_out(mac_acc_unused),
+        .out_valid(mac_out_valid)
     );
 
     function automatic [LANES-1:0] lane_mask;
@@ -129,18 +146,21 @@ module conv1d_engine_mc_pack4_lb #(
         end
     endfunction
 
-    integer pack_lane;
-    integer pack_tap_idx;
-
-    always @(*) begin
-        act_pack_for_mac = {(LANES*DATA_WIDTH){1'b0}};
-        for (pack_lane = 0; pack_lane < LANES; pack_lane = pack_lane + 1) begin
-            pack_tap_idx = (pipe_group_s1 * LANES) + pack_lane;
-            if (pack_tap_idx < TOTAL_TAPS) begin
-                act_pack_for_mac[pack_lane*DATA_WIDTH +: DATA_WIDTH] = window_buf[pack_tap_idx];
+    function automatic [LANES*DATA_WIDTH-1:0] build_act_pack;
+        input [TAP_AW-1:0]   tap_base;
+        input [LANES-1:0]    valid_mask;
+        integer lane;
+        integer tap_idx;
+        begin
+            build_act_pack = {(LANES*DATA_WIDTH){1'b0}};
+            for (lane = 0; lane < LANES; lane = lane + 1) begin
+                tap_idx = tap_base + lane;
+                if (valid_mask[lane]) begin
+                    build_act_pack[lane*DATA_WIDTH +: DATA_WIDTH] = window_buf[tap_idx];
+                end
             end
         end
-    end
+    endfunction
 
     always @(*) begin
         in_t_w = $signed({1'b0, t_idx[30:0]}) * STRIDE
@@ -173,10 +193,16 @@ module conv1d_engine_mc_pack4_lb #(
             fill_tap_idx_s1     <= 32'd0;
             pipe_valid_s0       <= 1'b0;
             pipe_valid_s1       <= 1'b0;
-            pipe_group_s0       <= 32'd0;
-            pipe_group_s1       <= 32'd0;
+            pipe_group_s0       <= {GROUP_AW{1'b0}};
+            pipe_group_s1       <= {GROUP_AW{1'b0}};
+            pipe_tap_base_s0    <= {TAP_AW{1'b0}};
+            pipe_tap_base_s1    <= {TAP_AW{1'b0}};
             pipe_mask_s0        <= {LANES{1'b0}};
             pipe_mask_s1        <= {LANES{1'b0}};
+            mac_in_valid        <= 1'b0;
+            mac_act_pack        <= {(LANES*DATA_WIDTH){1'b0}};
+            mac_weight_pack     <= {(LANES*DATA_WIDTH){1'b0}};
+            mac_valid_mask      <= {LANES{1'b0}};
             act_rd_addr         <= {ACT_ADDR_W{1'b0}};
             weight_pack_rd_addr <= {W_PACK_AW{1'b0}};
             bias_rd_addr        <= {B_ADDR_W{1'b0}};
@@ -203,6 +229,9 @@ module conv1d_engine_mc_pack4_lb #(
                         fill_valid_s1      <= 1'b0;
                         fill_in_t_valid_s0 <= 1'b0;
                         fill_in_t_valid_s1 <= 1'b0;
+                        pipe_valid_s0      <= 1'b0;
+                        pipe_valid_s1      <= 1'b0;
+                        mac_in_valid       <= 1'b0;
                         state              <= STATE_FILL_RUN;
                     end
                 end
@@ -264,34 +293,54 @@ module conv1d_engine_mc_pack4_lb #(
                     consume_group <= 32'd0;
                     pipe_valid_s0 <= 1'b0;
                     pipe_valid_s1 <= 1'b0;
-                    pipe_group_s0 <= 32'd0;
-                    pipe_group_s1 <= 32'd0;
+                    pipe_group_s0 <= {GROUP_AW{1'b0}};
+                    pipe_group_s1 <= {GROUP_AW{1'b0}};
+                    pipe_tap_base_s0 <= {TAP_AW{1'b0}};
+                    pipe_tap_base_s1 <= {TAP_AW{1'b0}};
                     pipe_mask_s0  <= {LANES{1'b0}};
                     pipe_mask_s1  <= {LANES{1'b0}};
+                    mac_in_valid  <= 1'b0;
+                    mac_act_pack  <= {(LANES*DATA_WIDTH){1'b0}};
+                    mac_weight_pack <= {(LANES*DATA_WIDTH){1'b0}};
+                    mac_valid_mask <= {LANES{1'b0}};
                     state         <= STATE_GROUP_RUN;
                 end
 
                 STATE_GROUP_RUN: begin
-                    if (pipe_valid_s1) begin
-                        acc <= acc_next;
+                    if (mac_out_valid) begin
+                        acc <= acc + mac_sum;
                         consume_group <= consume_group + 32'd1;
                         if (consume_group == TAP_GROUPS-1) begin
                             state <= STATE_ELEM_WRITE;
                         end
                     end
 
+                    mac_in_valid <= pipe_valid_s1;
+                    if (pipe_valid_s1) begin
+                        mac_act_pack    <= build_act_pack(pipe_tap_base_s1, pipe_mask_s1);
+                        mac_weight_pack <= weight_pack_rd_data;
+                        mac_valid_mask  <= pipe_mask_s1;
+                    end else begin
+                        mac_act_pack    <= {(LANES*DATA_WIDTH){1'b0}};
+                        mac_weight_pack <= {(LANES*DATA_WIDTH){1'b0}};
+                        mac_valid_mask  <= {LANES{1'b0}};
+                    end
+
                     pipe_valid_s1 <= pipe_valid_s0;
                     pipe_group_s1 <= pipe_group_s0;
+                    pipe_tap_base_s1 <= pipe_tap_base_s0;
                     pipe_mask_s1  <= pipe_mask_s0;
                     if (issue_group < TAP_GROUPS) begin
                         weight_pack_rd_addr <= ((out_ch * TAP_GROUPS) + issue_group);
                         pipe_valid_s0       <= 1'b1;
-                        pipe_group_s0       <= issue_group;
+                        pipe_group_s0       <= issue_group[GROUP_AW-1:0];
+                        pipe_tap_base_s0    <= issue_tap_base;
                         pipe_mask_s0        <= issue_mask;
                         issue_group         <= issue_group + 32'd1;
                     end else begin
-                        pipe_valid_s0 <= 1'b0;
-                        pipe_mask_s0  <= {LANES{1'b0}};
+                        pipe_valid_s0    <= 1'b0;
+                        pipe_tap_base_s0 <= {TAP_AW{1'b0}};
+                        pipe_mask_s0     <= {LANES{1'b0}};
                     end
                 end
 
@@ -303,8 +352,14 @@ module conv1d_engine_mc_pack4_lb #(
                     consume_group <= 32'd0;
                     pipe_valid_s0 <= 1'b0;
                     pipe_valid_s1 <= 1'b0;
+                    pipe_group_s0 <= {GROUP_AW{1'b0}};
+                    pipe_group_s1 <= {GROUP_AW{1'b0}};
+                    pipe_tap_base_s0 <= {TAP_AW{1'b0}};
+                    pipe_tap_base_s1 <= {TAP_AW{1'b0}};
                     pipe_mask_s0  <= {LANES{1'b0}};
                     pipe_mask_s1  <= {LANES{1'b0}};
+                    mac_in_valid  <= 1'b0;
+                    mac_valid_mask <= {LANES{1'b0}};
                     if (out_ch == C_OUT-1) begin
                         out_ch <= 32'd0;
                         if (t_idx == T_LEN-1) begin

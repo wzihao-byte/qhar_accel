@@ -41,6 +41,12 @@ module qhar_tiny_int8_top_mc_synth #(
     output wire signed [ACC_WIDTH-1:0] logit2_out
 );
 
+    wire [31:0] total_cycle_count_unused;
+    wire [31:0] conv1_cycle_count_unused;
+    wire [31:0] conv2_cycle_count_unused;
+    wire [31:0] gap_cycle_count_unused;
+    wire [31:0] fc_cycle_count_unused;
+
     qhar_tiny_int8_top_mc #(
         .C_IN(C_IN),
         .T_IN(T_IN),
@@ -67,7 +73,12 @@ module qhar_tiny_int8_top_mc_synth #(
         .class_out(class_out),
         .logit0_out(logit0_out),
         .logit1_out(logit1_out),
-        .logit2_out(logit2_out)
+        .logit2_out(logit2_out),
+        .total_cycle_count(total_cycle_count_unused),
+        .conv1_cycle_count(conv1_cycle_count_unused),
+        .conv2_cycle_count(conv2_cycle_count_unused),
+        .gap_cycle_count(gap_cycle_count_unused),
+        .fc_cycle_count(fc_cycle_count_unused)
     );
 
 endmodule

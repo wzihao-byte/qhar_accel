@@ -41,6 +41,11 @@ module qhar_tiny_int8_top_mc_impl #(
     wire signed [ACC_WIDTH-1:0] logit0_out;
     wire signed [ACC_WIDTH-1:0] logit1_out;
     wire signed [ACC_WIDTH-1:0] logit2_out;
+    wire [31:0] total_cycle_count_unused;
+    wire [31:0] conv1_cycle_count_unused;
+    wire [31:0] conv2_cycle_count_unused;
+    wire [31:0] gap_cycle_count_unused;
+    wire [31:0] fc_cycle_count_unused;
 
     assign cfg_addr  = cfg_shift_reg[47:32];
     assign cfg_wdata = cfg_shift_reg[31:0];
@@ -81,7 +86,12 @@ module qhar_tiny_int8_top_mc_impl #(
         .class_out(class_out),
         .logit0_out(logit0_out),
         .logit1_out(logit1_out),
-        .logit2_out(logit2_out)
+        .logit2_out(logit2_out),
+        .total_cycle_count(total_cycle_count_unused),
+        .conv1_cycle_count(conv1_cycle_count_unused),
+        .conv2_cycle_count(conv2_cycle_count_unused),
+        .gap_cycle_count(gap_cycle_count_unused),
+        .fc_cycle_count(fc_cycle_count_unused)
     );
 
 endmodule

@@ -165,45 +165,70 @@ The routed worst setup path is still from input BRAM into the Conv1 DSP path.
 That confirms the sequential GAP divider fixed the previous dominant timing
 problem.
 
-## Packed4 Window-Buffer Conv1 Run
+## Pipelined Packed4 Window-Buffer Conv1 Closure
 
 The May 4, 2026 run changes Conv1 from scalar BRAM-port MACs to a packed4
-line/window-buffer engine:
+line/window-buffer engine and then pipelines the new critical path:
 
 ```text
 top  = qhar_tiny_int8_top_mc_impl
 part = xc7a35tcpg236-1
 clock target = 10 ns
 Vivado = 2025.2
-status = synth/place/route completed
+status = synth/place/route completed and timing met
 ```
 
-`conv1d_engine_mc_pack4_lb` generates the current four-lane activation pack at
-time `t` and reads packed Conv1 weights through `bram_sp_pack4_i8`. It does not
-store a complete im2col activation expansion.
+The first packed4 routed attempt completed implementation but missed timing
+with `WNS = -6.375 ns`. The worst setup path was inside
+`core/u_conv1_engine`, from packed group/window selection through the four-lane
+MAC into `acc_reg`.
+
+The current RTL keeps the no-im2col line/window-buffer direction and cuts that
+path into shorter stages:
+
+```text
+group/tap issue and lane mask
+-> synchronous packed weight read alignment
+-> activation pack register from the window buffer
+-> mac4_int8 with PIPELINE=1
+-> registered accumulation into acc
+```
+
+`bram_sp_pack4_i8` also stages scalar configuration writes by one cycle and
+uses constant range mapping for scalar-address to packed-lane decode. That
+removed the next routed timing limiter after the Conv1 MAC path was cut.
 
 Post-synthesis evidence:
 
 | Item | Count | Device budget | Utilization |
 | --- | ---: | ---: | ---: |
-| LUT | 4,224 | 20,800 | 20.31% |
-| FF | 6,461 | 41,600 | 15.53% |
+| LUT | 4,537 | 20,800 | 21.81% |
+| FF | 6,458 | 41,600 | 15.52% |
 | DSP48E1 | 15 | 90 | 16.67% |
 | Block RAM tile | 11.5 | 50 | 23.00% |
+| IOB | 22 | 106 | 20.75% |
 
 Post-synthesis timing:
 
 ```text
-WNS = -5.727 ns
-estimated Fmax ~= 63.6 MHz
+WNS = +0.769 ns
+TNS = 0.000 ns
+WHS = +0.043 ns
+THS = 0.000 ns
+estimated Fmax ~= 108.3 MHz
 ```
+
+The post-synthesis worst setup path is from
+`core/u_conv1_relu_bram/mem_reg/CLKBWRCLK` to
+`core/u_conv2_engine/acc0/C[0]`, with 8.818 ns data path delay and two logic
+levels (`DSP48E1=1`, `LUT4=1`).
 
 Routed implementation evidence:
 
 | Item | Count | Device budget | Utilization |
 | --- | ---: | ---: | ---: |
-| LUT | 4,093 | 20,800 | 19.68% |
-| FF | 6,495 | 41,600 | 15.61% |
+| LUT | 4,376 | 20,800 | 21.04% |
+| FF | 6,491 | 41,600 | 15.60% |
 | DSP48E1 | 15 | 90 | 16.67% |
 | Block RAM tile | 11.5 | 50 | 23.00% |
 | IOB | 22 | 106 | 20.75% |
@@ -211,88 +236,113 @@ Routed implementation evidence:
 Routed timing:
 
 ```text
-WNS = -6.375 ns
-TNS = -569.100 ns
-WHS = +0.060 ns
+WNS = +0.780 ns
+TNS = 0.000 ns
+WHS = +0.013 ns
 THS = 0.000 ns
-estimated Fmax ~= 61 MHz
+estimated Fmax ~= 108.5 MHz
 ```
 
-The routed worst setup path is inside `core/u_conv1_engine`, from a packed
-group/window pipeline register into `acc_reg`. The packed4 design is therefore
-area-feasible and much faster in cycles, but not yet timing-clean at 100 MHz.
+The routed worst setup path is from
+`core/u_conv1_relu_bram/mem_reg/CLKBWRCLK` to
+`core/u_conv2_engine/acc_reg[26]/D`, with 9.002 ns data path delay and two
+logic levels (`DSP48E1=1`, `LUT4=1`). The Conv1 packed MAC path is therefore
+no longer the design limiter.
+
+## Verification and Counter Evidence
+
+The Icarus flow passes with the updated datapath and tests:
+
+```text
+scripts/run_iverilog.ps1
+tb_mac4_int8 PASS
+tb_bram_sp_pack4_i8 PASS
+tb_conv1d_engine_mc_pack4 PASS
+tb_conv1d_engine_mc_pack4_lb PASS
+tb_qhar_tiny_int8_top_mc PASS
+```
+
+`tb_mac4_int8` covers combinational and pipelined `mac4_int8`, signed positive
+and negative lanes, lane masking/padding, all-padded lanes, signed INT8
+extremes, and INT32 wraparound behavior.
+
+`qhar_tiny_int8_top_mc` now exposes simulation-visible performance counters.
+For the small integration vector, the observed counter split is:
+
+| Counter | Observed cycles |
+| --- | ---: |
+| `total_cycle_count` | 2,464 |
+| `conv1_cycle_count` | 776 |
+| `conv2_cycle_count` | 1,448 |
+| `gap_cycle_count` | 170 |
+| `fc_cycle_count` | 70 |
+
+The top-level test checks that all stage counters are nonzero and that
+`total_cycle_count` equals the sum of the stage counters.
 
 ## Latency Estimate
 
-The pre-refactor `PAR_MAC=4` latency estimate was:
-
-| Stage | Formula | Approx. cycles |
-| --- | --- | ---: |
-| Conv1 | `16 * 250 * ceil((90 * 5) / 4)` | 452,000 |
-| Conv1 post | `16 * 250 + 4` | 4,004 |
-| Conv2 | `32 * 250 * ceil((16 * 3) / 4)` | 96,000 |
-| Conv2 post | `32 * 250 + 4` | 8,004 |
-| GAP | `32 * 250` | 8,000 |
-| FC | `7 * 32` | 224 |
-| Total | excluding config writes and small FSM overhead | about 568k |
-
-At an ideal 100 MHz clock this would have been about 5.7 ms per inference,
-excluding configuration writes. The actual Fmax is unknown for this run because
-the formal timing report was intentionally not generated after the area
-diagnosis was already clear.
-
-The May 1 BRAM-port RTL used a conservative issue/wait/consume schedule for
-synchronous memories. Its first-order full-size estimate was about 6.9 M cycles
-per inference before configuration writes. The May 4 packed4/window-buffer run
-reduces the estimate to about 1.02 M cycles:
+The pre-refactor `PAR_MAC=4` arithmetic-only estimate was about 568k cycles,
+but that design did not have area-feasible storage. The May 1 BRAM-port RTL
+used a conservative issue/wait/consume schedule for synchronous memories and
+was about 6.9M cycles per inference before configuration writes. The current
+pipelined packed4/window-buffer run keeps the resource improvement and is
+estimated at about 1.03M cycles:
 
 | Stage | Approx. cycles |
 | --- | ---: |
-| Conv1 window-buffer fill plus packed4 MAC groups | about 589k |
+| Conv1 window-buffer fill plus pipelined packed4 MAC groups | about 597k |
 | Conv1 requant/ReLU stream | overlapped, final drain only |
 | Conv2 scalar BRAM-port MACs | about 432k |
 | Conv2 requant/ReLU stream plus GAP accumulation | overlapped, final drain only |
 | GAP sequential divide and writes | about 1.1k |
 | FC BRAM-port MACs | about 700 |
-| Total | about 1.02M |
+| Total | about 1.03M |
+
+At the routed 100 MHz target, the full-size compute estimate is roughly
+10.3 ms per inference before configuration writes. The small integration
+testbench cycle count is not the full-size latency; it exists to validate FSM
+drain and counter behavior on a fast simulation vector.
 
 ## Difficulties Encountered
 
 The first problem was observability. A top-level that does not expose the final
 classification result lets synthesis remove most of the datapath. The fix was
 to use a synthesis-only observable wrapper with `done`, `output_valid`,
-`class_out`, and final logits.
+`class_out`, and final logits or an implementation wrapper hash.
 
 The second problem was memory inference. The full-size MC top made computation
 multi-cycle, but it still represented large activation, weight, and
 intermediate tensors as internal packed arrays. Vivado inferred very large
 register and mux structures instead of compact BRAM/ROM storage.
 
-The third problem was tool runtime. Vivado legitimately spawned synthesis
-worker processes and later spent a long time preparing the synthesized netlist
-for logic optimization and reporting. Once the synthesis log already showed an
-area footprint tens of times above the target device, waiting for formal
-utilization and timing files had low engineering value.
+The third problem was the first packed4 critical path. Removing the full
+activation pack buffer was the right resource direction, but group/window
+selection plus `mac4_int8` plus accumulation was too much logic for one routed
+10 ns cycle. The current Conv1 engine fixes that with explicit issue, pack,
+MAC, and accumulation stages.
 
-The fourth problem is the packed4 critical path. Removing the full activation
-pack buffer is the right resource direction, but group/window selection plus
-`mac4_int8` plus accumulation is currently too much logic for a single 10 ns
-routed cycle.
+The fourth problem was scalar-write address decode in `bram_sp_pack4_i8`.
+After the Conv1 datapath path was fixed, generic divide/modulo lane mapping
+became the next timing limiter. The current RTL stages the write side and uses
+constant range/subtract mapping.
 
 ## Current Packed4 Refactor
 
-The checked RTL now includes the storage fix and first packed4 throughput step:
+The checked RTL now includes the storage fix, packed4 Conv1 throughput step,
+and 100 MHz timing closure pipeline:
 
 ```text
-rtl/bram_sp.v               -> shared synchronous RAM inference template
-rtl/bram_sp_pack4_i8.v      -> scalar-write, packed-read Conv1 weight memory
-rtl/conv1d_engine_mc.v      -> external activation/weight/bias/output ports
-rtl/conv1d_engine_mc_pack4_lb.v -> Conv1 line/window-buffer packed4 engine
-rtl/mac4_int8.v             -> four-lane signed INT8 MAC
-rtl/gap_engine_mc.v         -> external activation/output ports
-rtl/fc_engine_bram.v        -> external input/weight/bias/output ports
-rtl/qhar_tiny_int8_top_mc.v -> BRAM-backed buffers, stream fusion, PAR_MAC=4 Conv1
-Conv/FC product wires       -> Vivado use_dsp hints
+rtl/bram_sp.v                    -> shared synchronous RAM inference template
+rtl/bram_sp_pack4_i8.v           -> staged scalar-write, packed-read Conv1 weight memory
+rtl/conv1d_engine_mc.v           -> external activation/weight/bias/output ports
+rtl/conv1d_engine_mc_pack4_lb.v  -> pipelined Conv1 line/window-buffer packed4 engine
+rtl/mac4_int8.v                  -> four-lane signed INT8 MAC with optional PIPELINE=1
+rtl/gap_engine_mc.v              -> external activation/output ports
+rtl/fc_engine_bram.v             -> external input/weight/bias/output ports
+rtl/qhar_tiny_int8_top_mc.v      -> BRAM-backed buffers, stream fusion, cycle counters
+rtl/qhar_tiny_int8_top_mc_impl.v -> serial config implementation wrapper and result hash
+Conv/FC product wires            -> Vivado use_dsp hints
 ```
 
 Weights remain runtime-loadable through `cfg_*`, so this implementation uses
@@ -300,13 +350,14 @@ loadable BRAM-style banks rather than fixed `$readmemh` ROMs.
 
 ## Next Hardware Step
 
-The packed4/window-buffer refactor is validated at RTL simulation and routed
-area, but the latest routed timing misses the 10 ns target. The next step is
-timing closure, then interface work:
+First routed timing closure is now complete for the selected Artix-7 wrapper.
+The next step is IP hardening and timing margin:
 
 ```text
-1. Pipeline Conv1 group/window selection, mac4_int8, and accumulation.
-2. Replace the serial implementation wrapper with a board-appropriate control
-   interface such as AXI-lite/stream or a replay-loader bridge.
-3. Rebalance throughput against BRAM/DSP budget after routed timing is stable.
+1. Replace the serial implementation wrapper with a board-appropriate CSR or
+   AXI-lite/stream control and load interface.
+2. Expose the performance counters through that register map.
+3. Add reset/control robustness tests and board-level I/O constraints.
+4. Add Conv2 read/MAC staging or BRAM output registers if more timing margin is
+   required beyond the current +0.780 ns routed WNS.
 ```

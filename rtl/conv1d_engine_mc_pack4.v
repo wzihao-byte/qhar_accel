@@ -89,12 +89,16 @@ module conv1d_engine_mc_pack4 #(
         .ACC_WIDTH(ACC_WIDTH),
         .LANES(LANES)
     ) u_mac4 (
+        .clk(clk),
+        .rst(rst),
+        .in_valid(pipe_valid_s1),
         .acc_in(acc),
         .act_pack(act_pack_rd_data),
         .weight_pack(weight_pack_rd_data),
         .valid_mask(pipe_mask_s1),
         .mac_sum(mac_sum),
-        .acc_out(acc_next)
+        .acc_out(acc_next),
+        .out_valid()
     );
 
     function automatic [LANES-1:0] lane_mask;

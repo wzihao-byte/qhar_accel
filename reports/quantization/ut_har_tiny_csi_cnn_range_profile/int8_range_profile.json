@@ -1,0 +1,99 @@
+{
+  "batches_seen": 1,
+  "config": "C:\\Users\\Howie\\Desktop\\qhar_accel\\configs\\ut_har_tiny_csi_cnn.yaml",
+  "quant_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\quantization\\ut_har_tiny_csi_cnn_int8",
+  "rows": [
+    {
+      "abs_max": 893450,
+      "dtype": "torch.int32",
+      "max": 302629,
+      "min": -893450,
+      "num_values": 256000,
+      "signed_bits_required": 21,
+      "tensor": "conv1_acc_int32"
+    },
+    {
+      "abs_max": 121,
+      "dtype": "torch.int8",
+      "max": 121,
+      "min": 0,
+      "num_values": 256000,
+      "signed_bits_required": 8,
+      "tensor": "conv1_post_relu_int8"
+    },
+    {
+      "abs_max": 123,
+      "dtype": "torch.int8",
+      "max": 42,
+      "min": -123,
+      "num_values": 256000,
+      "signed_bits_required": 8,
+      "tensor": "conv1_pre_relu_int8"
+    },
+    {
+      "abs_max": 36766,
+      "dtype": "torch.int32",
+      "max": 19687,
+      "min": -36766,
+      "num_values": 512000,
+      "signed_bits_required": 17,
+      "tensor": "conv2_acc_int32"
+    },
+    {
+      "abs_max": 125,
+      "dtype": "torch.int8",
+      "max": 125,
+      "min": 0,
+      "num_values": 512000,
+      "signed_bits_required": 8,
+      "tensor": "conv2_post_relu_int8"
+    },
+    {
+      "abs_max": 124,
+      "dtype": "torch.int8",
+      "max": 66,
+      "min": -124,
+      "num_values": 512000,
+      "signed_bits_required": 8,
+      "tensor": "conv2_pre_relu_int8"
+    },
+    {
+      "abs_max": 116,
+      "dtype": "torch.int8",
+      "max": 116,
+      "min": 0,
+      "num_values": 2048,
+      "signed_bits_required": 8,
+      "tensor": "gap_int8"
+    },
+    {
+      "abs_max": 123,
+      "dtype": "torch.int8",
+      "max": 123,
+      "min": -41,
+      "num_values": 1440000,
+      "signed_bits_required": 8,
+      "tensor": "input_int8"
+    },
+    {
+      "abs_max": 6,
+      "dtype": "torch.float32",
+      "max": 5,
+      "min": -6,
+      "num_values": 448,
+      "signed_bits_required": 4,
+      "tensor": "logits_dequant"
+    },
+    {
+      "abs_max": 110,
+      "dtype": "torch.int8",
+      "max": 86,
+      "min": -110,
+      "num_values": 448,
+      "signed_bits_required": 8,
+      "tensor": "logits_int8"
+    }
+  ],
+  "samples_seen": 64,
+  "split": "test"
+}
