@@ -113,6 +113,22 @@ the current golden-vector testbench format remains unchanged. The MAC, scalar
 Conv, and FC accumulators now use saturating addition at their configured
 widths to avoid silent wraparound when a cost profile is undersized.
 
+## B4 integration status
+
+The B4 branch replaces the separate input activation BRAM and Conv1 ReLU BRAM
+with `act_buf_pingpong`, a two-bank activation buffer sized to the maximum
+participating layer activation depth:
+
+- Bank0 is seeded through the existing cfg input path before inference.
+- Conv1 reads bank0 and writes requantized/ReLU activations into bank1.
+- Conv2 reads bank1, and its post-ReLU output remains evicted into streaming
+  GAP sums instead of materializing another full activation map.
+
+For the current two-convolution top, Conv2 activation eviction was already
+present before B4; this change makes the remaining input/Conv1 activation
+ownership explicit and gives later layers a single ping-pong abstraction
+instead of ad hoc per-layer activation memories.
+
 ## Relationship to the cost-down plan
 
 This file is the first concrete deliverable of Track B / B1 in

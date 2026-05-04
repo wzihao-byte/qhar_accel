@@ -194,10 +194,10 @@ module tb_qhar_tiny_int8_top_mc_golden;
         begin
             sample_base = sample * CONV1_ACT_DEPTH;
             for (idx = 0; idx < CONV1_ACT_DEPTH; idx = idx + 1) begin
-                if (dut.u_conv1_relu_bram.mem[idx] !== expected_conv1_relu[sample_base + idx]) begin
+                if (dut.u_act_buf.u_bank1.mem[idx] !== expected_conv1_relu[sample_base + idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc_golden sample=%0d conv1_relu idx=%0d expected=%0d actual=%0d",
                              sample, idx, expected_conv1_relu[sample_base + idx],
-                             dut.u_conv1_relu_bram.mem[idx]);
+                             dut.u_act_buf.u_bank1.mem[idx]);
                     errors = errors + 1;
                 end
             end

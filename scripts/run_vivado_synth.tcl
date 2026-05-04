@@ -56,6 +56,7 @@ switch -- $PROFILE {
 set rtl_dir [file join $repo_root "rtl"]
 set rtl_files [list \
     [file join $rtl_dir "bram_sp.v"] \
+    [file join $rtl_dir "act_buf_pingpong.v"] \
     [file join $rtl_dir "bram_sp_pack4_i8.v"] \
     [file join $rtl_dir "mac_unit.v"] \
     [file join $rtl_dir "mac4_int8.v"] \

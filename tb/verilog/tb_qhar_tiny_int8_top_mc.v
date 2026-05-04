@@ -309,9 +309,9 @@ module tb_qhar_tiny_int8_top_mc;
     task compare_internal;
         begin
             for (idx = 0; idx < C1*T_IN; idx = idx + 1) begin
-                if (dut.u_conv1_relu_bram.mem[idx] !== expected_conv1_relu[idx]) begin
+                if (dut.u_act_buf.u_bank1.mem[idx] !== expected_conv1_relu[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc conv1_relu idx=%0d expected=%0d actual=%0d",
-                             idx, expected_conv1_relu[idx], dut.u_conv1_relu_bram.mem[idx]);
+                             idx, expected_conv1_relu[idx], dut.u_act_buf.u_bank1.mem[idx]);
                     errors = errors + 1;
                 end
             end

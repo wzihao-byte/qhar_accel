@@ -8,10 +8,11 @@
 //
 // The top keeps runtime-loadable model memories, but the main datapath is now
 // stream fused:
-//   cfg load  -> input_bram, conv1_w_bram, conv1_b_bram, conv2_w_bram,
+//   cfg load  -> act_buf bank0, conv1_w_bram, conv1_b_bram, conv2_w_bram,
 //                conv2_b_bram, fc_w_bram, fc_b_bram, requant_params (regs)
-//   conv1     -> packed4 window-buffer Conv1 -> requantize_pipe -> ReLU -> conv1_relu_bram
-//   conv2     -> conv1d_engine_mc -> requantize_pipe -> ReLU -> streaming GAP sums
+//   conv1     -> packed4 window-buffer Conv1 -> requantize_pipe -> ReLU -> act_buf bank1
+//   conv2     -> read act_buf bank1 -> conv1d_engine_mc -> requantize_pipe
+//                -> ReLU -> streaming GAP sums
 //   gap_pst   -> write averaged/saturated INT8 gap vector
 //   fc        -> fc_engine_bram reads gap_int8/fc_w/fc_b, writes fc_acc_bram
 //   argmax    -> stream fc_acc_bram, find max, drive class_out and logits
@@ -77,6 +78,7 @@ module qhar_tiny_int8_top_mc #(
     localparam CONV1_B_DEPTH    = C1;
     localparam CONV1_ACC_DEPTH  = C1 * T_IN;
     localparam CONV1_RELU_DEPTH = C1 * T_IN;
+    localparam ACT_BUF_DEPTH    = (INPUT_DEPTH > CONV1_RELU_DEPTH) ? INPUT_DEPTH : CONV1_RELU_DEPTH;
     localparam CONV2_W_DEPTH    = C2 * C1 * K2;
     localparam CONV2_B_DEPTH    = C2;
     localparam CONV2_ACC_DEPTH  = C2 * T_IN;
@@ -93,6 +95,7 @@ module qhar_tiny_int8_top_mc #(
     endfunction
 
     localparam INPUT_AW      = clog2_min1(INPUT_DEPTH);
+    localparam ACT_BUF_AW    = clog2_min1(ACT_BUF_DEPTH);
     localparam CONV1_W_AW    = clog2_min1(CONV1_W_DEPTH);
     localparam CONV1_W_PACK_AW = clog2_min1(CONV1_W_PACK_DEPTH);
     localparam CONV1_B_AW    = clog2_min1(CONV1_B_DEPTH);
@@ -228,6 +231,11 @@ module qhar_tiny_int8_top_mc #(
     reg  signed [DATA_WIDTH-1:0] conv1_relu_wd;
     wire [CONV1_RELU_AW-1:0]     conv1_relu_ra;
     wire signed [DATA_WIDTH-1:0] conv1_relu_rd;
+    wire                         act_buf_phase;
+    wire [ACT_BUF_AW-1:0]        act_buf_seed_wa;
+    wire [ACT_BUF_AW-1:0]        act_buf_wr_addr;
+    wire [ACT_BUF_AW-1:0]        act_buf_rd_addr;
+    wire signed [DATA_WIDTH-1:0] act_buf_rd_data;
 
     wire                         conv2_w_we;
     wire [CONV2_W_AW-1:0]        conv2_w_wa;
@@ -274,7 +282,37 @@ module qhar_tiny_int8_top_mc #(
     // ========================================================================
     // BRAM instances
     // ========================================================================
-    bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(INPUT_DEPTH),      .ADDR_WIDTH(INPUT_AW),      .STYLE("block"))       u_input_bram     (.clk(clk), .wr_en(input_we),     .wr_addr(input_wa),     .wr_data(input_wd),     .rd_addr(input_ra),      .rd_data(input_rd));
+    // conv1_relu_we is registered one cycle before the BRAM write observes it,
+    // so keep the buffer in Conv1 write phase until the last ReLU write drains.
+    assign act_buf_phase = !conv1_relu_we &&
+                            ((state == S_CONV2_PREP) ||
+                            (state == S_CONV2_RUN) ||
+                            (state == S_CONV2_DRAIN));
+    assign act_buf_seed_wa = input_wa;
+    assign act_buf_wr_addr = conv1_relu_wa;
+    assign act_buf_rd_addr = act_buf_phase ? conv1_relu_ra : input_ra;
+    assign input_rd = act_buf_rd_data;
+    assign conv1_relu_rd = act_buf_rd_data;
+
+    act_buf_pingpong #(
+        .DATA_WIDTH(DATA_WIDTH),
+        .DEPTH(ACT_BUF_DEPTH),
+        .ADDR_WIDTH(ACT_BUF_AW),
+        .STYLE("block")
+    ) u_act_buf (
+        .clk(clk),
+        .rst(rst),
+        .phase(act_buf_phase),
+        .seed_wr_en(input_we),
+        .seed_wr_addr(act_buf_seed_wa),
+        .seed_wr_data(input_wd),
+        .wr_en(conv1_relu_we),
+        .wr_addr(act_buf_wr_addr),
+        .wr_data(conv1_relu_wd),
+        .rd_addr(act_buf_rd_addr),
+        .rd_data(act_buf_rd_data)
+    );
+
     bram_sp_pack4_i8 #(
         .SCALAR_DEPTH(CONV1_W_DEPTH),
         .SCALAR_ADDR_W(CONV1_W_AW),
@@ -292,7 +330,6 @@ module qhar_tiny_int8_top_mc #(
         .rd_pack_data(conv1_w_pack_rd)
     );
     bram_sp #(.DATA_WIDTH(CONV1_ACC_WIDTH), .DEPTH(CONV1_B_DEPTH),    .ADDR_WIDTH(CONV1_B_AW),    .STYLE("distributed")) u_conv1_b_bram   (.clk(clk), .wr_en(conv1_b_we),   .wr_addr(conv1_b_wa),   .wr_data(conv1_b_wd),   .rd_addr(conv1_b_ra),    .rd_data(conv1_b_rd));
-    bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(CONV1_RELU_DEPTH), .ADDR_WIDTH(CONV1_RELU_AW), .STYLE("block"))       u_conv1_relu_bram(.clk(clk), .wr_en(conv1_relu_we),.wr_addr(conv1_relu_wa),.wr_data(conv1_relu_wd),.rd_addr(conv1_relu_ra), .rd_data(conv1_relu_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(CONV2_W_DEPTH),    .ADDR_WIDTH(CONV2_W_AW),    .STYLE("block"))       u_conv2_w_bram   (.clk(clk), .wr_en(conv2_w_we),   .wr_addr(conv2_w_wa),   .wr_data(conv2_w_wd),   .rd_addr(conv2_w_ra),    .rd_data(conv2_w_rd));
     bram_sp #(.DATA_WIDTH(CONV2_ACC_WIDTH), .DEPTH(CONV2_B_DEPTH),    .ADDR_WIDTH(CONV2_B_AW),    .STYLE("distributed")) u_conv2_b_bram   (.clk(clk), .wr_en(conv2_b_we),   .wr_addr(conv2_b_wa),   .wr_data(conv2_b_wd),   .rd_addr(conv2_b_ra),    .rd_data(conv2_b_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(GAP_INT8_DEPTH),   .ADDR_WIDTH(GAP_INT8_AW),   .STYLE("distributed")) u_gap_int8_bram  (.clk(clk), .wr_en(gap_int8_we),  .wr_addr(gap_int8_wa),  .wr_data(gap_int8_wd),  .rd_addr(gap_int8_ra),   .rd_data(gap_int8_rd));
