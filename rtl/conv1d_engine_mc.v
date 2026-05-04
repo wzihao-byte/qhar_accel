@@ -74,6 +74,10 @@ module conv1d_engine_mc #(
     localparam STATE_DONE       = 4'd6;
 
     localparam TOTAL_TAPS = C_IN * K;
+    localparam signed [ACC_WIDTH-1:0] ACC_MAX = {1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH-1:0] ACC_MIN = {1'b1, {(ACC_WIDTH-1){1'b0}}};
+    localparam signed [ACC_WIDTH:0] ACC_MAX_EXT = {1'b0, 1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH:0] ACC_MIN_EXT = {1'b1, 1'b1, {(ACC_WIDTH-1){1'b0}}};
 
     reg [3:0]  state;
     reg [31:0] out_ch;
@@ -101,6 +105,22 @@ module conv1d_engine_mc #(
     assign product_ext = {{(ACC_WIDTH-(2*DATA_WIDTH)){product[(2*DATA_WIDTH)-1]}}, product};
 
     assign busy = (state != STATE_IDLE) && (state != STATE_DONE);
+
+    function automatic signed [ACC_WIDTH-1:0] sat_acc_add;
+        input signed [ACC_WIDTH-1:0] a;
+        input signed [ACC_WIDTH-1:0] b;
+        reg signed [ACC_WIDTH:0] sum_ext;
+        begin
+            sum_ext = {a[ACC_WIDTH-1], a} + {b[ACC_WIDTH-1], b};
+            if (sum_ext > ACC_MAX_EXT) begin
+                sat_acc_add = ACC_MAX;
+            end else if (sum_ext < ACC_MIN_EXT) begin
+                sat_acc_add = ACC_MIN;
+            end else begin
+                sat_acc_add = sum_ext[ACC_WIDTH-1:0];
+            end
+        end
+    endfunction
 
     always @(*) begin
         in_t_w          = $signed({1'b0, t_idx[30:0]}) * STRIDE
@@ -181,7 +201,7 @@ module conv1d_engine_mc #(
                     if (tap_pipe_valid_s1) begin
                         consume_count <= consume_count + 32'd1;
                         if (tap_pipe_in_t_valid_s1) begin
-                            acc <= acc + product_ext;
+                            acc <= sat_acc_add(acc, product_ext);
                         end
                         if (consume_count == TOTAL_TAPS-1) begin
                             state <= STATE_ELEM_WRITE;

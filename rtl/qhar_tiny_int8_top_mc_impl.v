@@ -18,6 +18,10 @@ module qhar_tiny_int8_top_mc_impl #(
     parameter NUM_CLASSES    = 7,
     parameter DATA_WIDTH     = 8,
     parameter ACC_WIDTH      = 32,
+    parameter CONV1_ACC_WIDTH = `QHAR_DEFAULT_CONV1_ACC_WIDTH,
+    parameter CONV2_ACC_WIDTH = `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+    parameter FC_ACC_WIDTH    = `QHAR_DEFAULT_FC_ACC_WIDTH,
+    parameter GAP_ACC_WIDTH   = `QHAR_DEFAULT_GAP_ACC_WIDTH,
     parameter PAR_OUT        = 1,
     parameter PAR_MAC        = `QHAR_DEFAULT_PAR_MAC,
     parameter CFG_ADDR_WIDTH = 16
@@ -66,6 +70,10 @@ module qhar_tiny_int8_top_mc_impl #(
         .NUM_CLASSES(NUM_CLASSES),
         .DATA_WIDTH(DATA_WIDTH),
         .ACC_WIDTH(ACC_WIDTH),
+        .CONV1_ACC_WIDTH(CONV1_ACC_WIDTH),
+        .CONV2_ACC_WIDTH(CONV2_ACC_WIDTH),
+        .FC_ACC_WIDTH(FC_ACC_WIDTH),
+        .GAP_ACC_WIDTH(GAP_ACC_WIDTH),
         .PAR_OUT(PAR_OUT),
         .PAR_MAC(PAR_MAC),
         .CFG_ADDR_WIDTH(CFG_ADDR_WIDTH)

@@ -57,6 +57,10 @@ module fc_engine_bram #(
     localparam STATE_MAC_CONS   = 4'd6;
     localparam STATE_OUT_WRITE  = 4'd7;
     localparam STATE_DONE       = 4'd8;
+    localparam signed [ACC_WIDTH-1:0] ACC_MAX = {1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH-1:0] ACC_MIN = {1'b1, {(ACC_WIDTH-1){1'b0}}};
+    localparam signed [ACC_WIDTH:0] ACC_MAX_EXT = {1'b0, 1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH:0] ACC_MIN_EXT = {1'b1, 1'b1, {(ACC_WIDTH-1){1'b0}}};
 
     reg [3:0]  state;
     reg [31:0] out_idx;
@@ -68,6 +72,22 @@ module fc_engine_bram #(
 
     assign product     = input_rd_data * weight_rd_data;
     assign product_ext = {{(ACC_WIDTH-(2*DATA_WIDTH)){product[(2*DATA_WIDTH)-1]}}, product};
+
+    function automatic signed [ACC_WIDTH-1:0] sat_acc_add;
+        input signed [ACC_WIDTH-1:0] a;
+        input signed [ACC_WIDTH-1:0] b;
+        reg signed [ACC_WIDTH:0] sum_ext;
+        begin
+            sum_ext = {a[ACC_WIDTH-1], a} + {b[ACC_WIDTH-1], b};
+            if (sum_ext > ACC_MAX_EXT) begin
+                sat_acc_add = ACC_MAX;
+            end else if (sum_ext < ACC_MIN_EXT) begin
+                sat_acc_add = ACC_MIN;
+            end else begin
+                sat_acc_add = sum_ext[ACC_WIDTH-1:0];
+            end
+        end
+    endfunction
 
     always @(posedge clk) begin
         if (rst) begin
@@ -121,7 +141,7 @@ module fc_engine_bram #(
                 end
 
                 STATE_MAC_CONS: begin
-                    acc <= acc + product_ext;
+                    acc <= sat_acc_add(acc, product_ext);
                     if (in_idx == IN_FEATURES-1) begin
                         state <= STATE_OUT_WRITE;
                     end else begin

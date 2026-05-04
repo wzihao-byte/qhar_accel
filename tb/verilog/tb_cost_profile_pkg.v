@@ -19,11 +19,15 @@ module tb_cost_profile_pkg;
     initial begin
         fail = 0;
 
-        $display("tb_cost_profile_pkg PROFILE_NAME=%s PROFILE_ID=%0d PAR_MAC=%0d CONV1_PACK=%0d FMAX_MHZ=%0d LATENCY_NS=%0d",
+        $display("tb_cost_profile_pkg PROFILE_NAME=%s PROFILE_ID=%0d PAR_MAC=%0d CONV1_PACK=%0d CONV1_ACC=%0d CONV2_ACC=%0d FC_ACC=%0d GAP_ACC=%0d FMAX_MHZ=%0d LATENCY_NS=%0d",
                  `QHAR_PROFILE_NAME,
                  `QHAR_PROFILE_ID,
                  `QHAR_DEFAULT_PAR_MAC,
                  `QHAR_DEFAULT_CONV1_PACK,
+                 `QHAR_DEFAULT_CONV1_ACC_WIDTH,
+                 `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+                 `QHAR_DEFAULT_FC_ACC_WIDTH,
+                 `QHAR_DEFAULT_GAP_ACC_WIDTH,
                  `QHAR_DEFAULT_FMAX_MHZ,
                  `QHAR_LATENCY_BUDGET_NS);
 
@@ -47,6 +51,13 @@ module tb_cost_profile_pkg;
                 $display("FAIL tb_cost_profile_pkg COST_MIN expected FMAX=60 got=%0d", `QHAR_DEFAULT_FMAX_MHZ);
                 fail = fail + 1;
             end
+            if (`QHAR_DEFAULT_CONV1_ACC_WIDTH !== 25 || `QHAR_DEFAULT_CONV2_ACC_WIDTH !== 22 ||
+                `QHAR_DEFAULT_FC_ACC_WIDTH !== 22 || `QHAR_DEFAULT_GAP_ACC_WIDTH !== 18) begin
+                $display("FAIL tb_cost_profile_pkg COST_MIN accumulator widths got conv1=%0d conv2=%0d fc=%0d gap=%0d",
+                         `QHAR_DEFAULT_CONV1_ACC_WIDTH, `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+                         `QHAR_DEFAULT_FC_ACC_WIDTH, `QHAR_DEFAULT_GAP_ACC_WIDTH);
+                fail = fail + 1;
+            end
             if (`QHAR_LATENCY_BUDGET_NS !== 100000000) begin
                 $display("FAIL tb_cost_profile_pkg COST_MIN expected LATENCY=100000000 got=%0d", `QHAR_LATENCY_BUDGET_NS);
                 fail = fail + 1;
@@ -62,6 +73,13 @@ module tb_cost_profile_pkg;
             end
             if (`QHAR_DEFAULT_FMAX_MHZ !== 80) begin
                 $display("FAIL tb_cost_profile_pkg COST expected FMAX=80 got=%0d", `QHAR_DEFAULT_FMAX_MHZ);
+                fail = fail + 1;
+            end
+            if (`QHAR_DEFAULT_CONV1_ACC_WIDTH !== 25 || `QHAR_DEFAULT_CONV2_ACC_WIDTH !== 22 ||
+                `QHAR_DEFAULT_FC_ACC_WIDTH !== 22 || `QHAR_DEFAULT_GAP_ACC_WIDTH !== 18) begin
+                $display("FAIL tb_cost_profile_pkg COST accumulator widths got conv1=%0d conv2=%0d fc=%0d gap=%0d",
+                         `QHAR_DEFAULT_CONV1_ACC_WIDTH, `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+                         `QHAR_DEFAULT_FC_ACC_WIDTH, `QHAR_DEFAULT_GAP_ACC_WIDTH);
                 fail = fail + 1;
             end
             if (`QHAR_LATENCY_BUDGET_NS !== 40000000) begin
@@ -80,6 +98,13 @@ module tb_cost_profile_pkg;
             end
             if (`QHAR_DEFAULT_FMAX_MHZ !== 100) begin
                 $display("FAIL tb_cost_profile_pkg PERF expected FMAX=100 got=%0d", `QHAR_DEFAULT_FMAX_MHZ);
+                fail = fail + 1;
+            end
+            if (`QHAR_DEFAULT_CONV1_ACC_WIDTH !== 32 || `QHAR_DEFAULT_CONV2_ACC_WIDTH !== 32 ||
+                `QHAR_DEFAULT_FC_ACC_WIDTH !== 32 || `QHAR_DEFAULT_GAP_ACC_WIDTH !== 32) begin
+                $display("FAIL tb_cost_profile_pkg PERF accumulator widths got conv1=%0d conv2=%0d fc=%0d gap=%0d",
+                         `QHAR_DEFAULT_CONV1_ACC_WIDTH, `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+                         `QHAR_DEFAULT_FC_ACC_WIDTH, `QHAR_DEFAULT_GAP_ACC_WIDTH);
                 fail = fail + 1;
             end
             if (`QHAR_LATENCY_BUDGET_NS !== 10000000) begin

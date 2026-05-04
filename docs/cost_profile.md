@@ -25,6 +25,10 @@ After `cost_profile_pkg.vh` resolves a profile, downstream RTL can read:
 `QHAR_PROFILE_ID         // integer, 0=PERF, 1=COST, 2=COST_MIN
 `QHAR_DEFAULT_PAR_MAC    // integer, 1, 2, or 4
 `QHAR_DEFAULT_CONV1_PACK // integer, currently coupled with PAR_MAC
+`QHAR_DEFAULT_CONV1_ACC_WIDTH // integer, profile default Conv1 accumulator width
+`QHAR_DEFAULT_CONV2_ACC_WIDTH // integer, profile default Conv2 accumulator width
+`QHAR_DEFAULT_FC_ACC_WIDTH    // integer, profile default FC accumulator width
+`QHAR_DEFAULT_GAP_ACC_WIDTH   // integer, profile default GAP sum/divider width
 `QHAR_DEFAULT_FMAX_MHZ   // integer, target Fmax in MHz
 `QHAR_LATENCY_BUDGET_NS  // integer, latency budget in nanoseconds
 ```
@@ -90,6 +94,24 @@ The actual architecture remains the same line/window-buffer Conv1 schedule.
 B2 serializes the packed Conv1 inner loop by reducing the lane count; it does
 not yet change accumulator width, ping-pong activation buffering, or weight
 streaming.
+
+## B3 integration status
+
+The B3 branch adds profile-driven accumulator widths without changing external
+configuration or logit widths:
+
+| Profile | Conv1 acc | Conv2 acc | FC acc | GAP acc |
+| --- | ---: | ---: | ---: | ---: |
+| PERF | 32 | 32 | 32 | 32 |
+| COST | 25 | 22 | 22 | 18 |
+| COST_MIN | 25 | 22 | 22 | 18 |
+
+The narrowed widths are used inside the Conv1 packed-lane engine, Conv2 scalar
+engine, FC engine, bias memories, and GAP sum/divider path. Values are sign
+extended back to the existing 32-bit requantization and output boundaries, so
+the current golden-vector testbench format remains unchanged. The MAC, scalar
+Conv, and FC accumulators now use saturating addition at their configured
+widths to avoid silent wraparound when a cost profile is undersized.
 
 ## Relationship to the cost-down plan
 

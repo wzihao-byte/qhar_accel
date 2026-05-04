@@ -30,6 +30,10 @@ module qhar_tiny_int8_top_mc #(
     parameter NUM_CLASSES    = 3,
     parameter DATA_WIDTH     = `INT8_WIDTH,
     parameter ACC_WIDTH      = `INT32_WIDTH,
+    parameter CONV1_ACC_WIDTH = `QHAR_DEFAULT_CONV1_ACC_WIDTH,
+    parameter CONV2_ACC_WIDTH = `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+    parameter FC_ACC_WIDTH    = `QHAR_DEFAULT_FC_ACC_WIDTH,
+    parameter GAP_ACC_WIDTH   = `QHAR_DEFAULT_GAP_ACC_WIDTH,
     parameter PAR_OUT        = 1,
     parameter PAR_MAC        = `QHAR_DEFAULT_PAR_MAC,
     parameter CFG_ADDR_WIDTH = 16
@@ -133,12 +137,65 @@ module qhar_tiny_int8_top_mc #(
     reg signed [ACC_WIDTH-1:0]  fc_requant_m;
     reg [7:0]                   fc_requant_s;
 
-    reg signed [ACC_WIDTH-1:0] output_mem [0:NUM_CLASSES-1];
-    reg signed [ACC_WIDTH-1:0] gap_sum_mem [0:C2-1];
+    reg signed [ACC_WIDTH-1:0]     output_mem [0:NUM_CLASSES-1];
+    reg signed [GAP_ACC_WIDTH-1:0] gap_sum_mem [0:C2-1];
 
     assign logit0_out = output_mem[0];
     assign logit1_out = output_mem[1];
     assign logit2_out = output_mem[2];
+
+    localparam signed [CONV1_ACC_WIDTH-1:0] CONV1_ACC_MAX_N = {1'b0, {(CONV1_ACC_WIDTH-1){1'b1}}};
+    localparam signed [CONV1_ACC_WIDTH-1:0] CONV1_ACC_MIN_N = {1'b1, {(CONV1_ACC_WIDTH-1){1'b0}}};
+    localparam signed [CONV2_ACC_WIDTH-1:0] CONV2_ACC_MAX_N = {1'b0, {(CONV2_ACC_WIDTH-1){1'b1}}};
+    localparam signed [CONV2_ACC_WIDTH-1:0] CONV2_ACC_MIN_N = {1'b1, {(CONV2_ACC_WIDTH-1){1'b0}}};
+    localparam signed [FC_ACC_WIDTH-1:0] FC_ACC_MAX_N = {1'b0, {(FC_ACC_WIDTH-1){1'b1}}};
+    localparam signed [FC_ACC_WIDTH-1:0] FC_ACC_MIN_N = {1'b1, {(FC_ACC_WIDTH-1){1'b0}}};
+
+    wire signed [ACC_WIDTH-1:0] conv1_acc_max_ext = CONV1_ACC_MAX_N;
+    wire signed [ACC_WIDTH-1:0] conv1_acc_min_ext = CONV1_ACC_MIN_N;
+    wire signed [ACC_WIDTH-1:0] conv2_acc_max_ext = CONV2_ACC_MAX_N;
+    wire signed [ACC_WIDTH-1:0] conv2_acc_min_ext = CONV2_ACC_MIN_N;
+    wire signed [ACC_WIDTH-1:0] fc_acc_max_ext    = FC_ACC_MAX_N;
+    wire signed [ACC_WIDTH-1:0] fc_acc_min_ext    = FC_ACC_MIN_N;
+
+    function automatic signed [CONV1_ACC_WIDTH-1:0] sat_to_conv1_acc;
+        input signed [ACC_WIDTH-1:0] x;
+        begin
+            if (x > conv1_acc_max_ext) begin
+                sat_to_conv1_acc = CONV1_ACC_MAX_N;
+            end else if (x < conv1_acc_min_ext) begin
+                sat_to_conv1_acc = CONV1_ACC_MIN_N;
+            end else begin
+                sat_to_conv1_acc = x[CONV1_ACC_WIDTH-1:0];
+            end
+        end
+    endfunction
+
+    function automatic signed [CONV2_ACC_WIDTH-1:0] sat_to_conv2_acc;
+        input signed [ACC_WIDTH-1:0] x;
+        begin
+            if (x > conv2_acc_max_ext) begin
+                sat_to_conv2_acc = CONV2_ACC_MAX_N;
+            end else if (x < conv2_acc_min_ext) begin
+                sat_to_conv2_acc = CONV2_ACC_MIN_N;
+            end else begin
+                sat_to_conv2_acc = x[CONV2_ACC_WIDTH-1:0];
+            end
+        end
+    endfunction
+
+    function automatic signed [FC_ACC_WIDTH-1:0] sat_to_fc_acc;
+        input signed [ACC_WIDTH-1:0] x;
+        begin
+            if (x > fc_acc_max_ext) begin
+                sat_to_fc_acc = FC_ACC_MAX_N;
+            end else if (x < fc_acc_min_ext) begin
+                sat_to_fc_acc = FC_ACC_MIN_N;
+            end else begin
+                sat_to_fc_acc = x[FC_ACC_WIDTH-1:0];
+            end
+        end
+    endfunction
 
     // ========================================================================
     // BRAM port wires
@@ -157,13 +214,14 @@ module qhar_tiny_int8_top_mc #(
 
     wire                         conv1_b_we;
     wire [CONV1_B_AW-1:0]        conv1_b_wa;
-    wire signed [ACC_WIDTH-1:0]  conv1_b_wd;
+    wire signed [CONV1_ACC_WIDTH-1:0] conv1_b_wd;
     wire [CONV1_B_AW-1:0]        conv1_b_ra;
-    wire signed [ACC_WIDTH-1:0]  conv1_b_rd;
+    wire signed [CONV1_ACC_WIDTH-1:0] conv1_b_rd;
 
     wire                         conv1_acc_we;
     wire [CONV1_ACC_AW-1:0]      conv1_acc_wa;
-    wire signed [ACC_WIDTH-1:0]  conv1_acc_wd;
+    wire signed [CONV1_ACC_WIDTH-1:0] conv1_acc_wd;
+    wire signed [ACC_WIDTH-1:0]  conv1_acc_wd_ext;
 
     reg                          conv1_relu_we;
     reg  [CONV1_RELU_AW-1:0]     conv1_relu_wa;
@@ -179,13 +237,14 @@ module qhar_tiny_int8_top_mc #(
 
     wire                         conv2_b_we;
     wire [CONV2_B_AW-1:0]        conv2_b_wa;
-    wire signed [ACC_WIDTH-1:0]  conv2_b_wd;
+    wire signed [CONV2_ACC_WIDTH-1:0] conv2_b_wd;
     wire [CONV2_B_AW-1:0]        conv2_b_ra;
-    wire signed [ACC_WIDTH-1:0]  conv2_b_rd;
+    wire signed [CONV2_ACC_WIDTH-1:0] conv2_b_rd;
 
     wire                         conv2_acc_we;
     wire [CONV2_ACC_AW-1:0]      conv2_acc_wa;
-    wire signed [ACC_WIDTH-1:0]  conv2_acc_wd;
+    wire signed [CONV2_ACC_WIDTH-1:0] conv2_acc_wd;
+    wire signed [ACC_WIDTH-1:0]  conv2_acc_wd_ext;
 
     reg                          gap_int8_we;
     reg  [GAP_INT8_AW-1:0]       gap_int8_wa;
@@ -201,13 +260,14 @@ module qhar_tiny_int8_top_mc #(
 
     wire                         fc_b_we;
     wire [FC_B_AW-1:0]           fc_b_wa;
-    wire signed [ACC_WIDTH-1:0]  fc_b_wd;
+    wire signed [FC_ACC_WIDTH-1:0] fc_b_wd;
     wire [FC_B_AW-1:0]           fc_b_ra;
-    wire signed [ACC_WIDTH-1:0]  fc_b_rd;
+    wire signed [FC_ACC_WIDTH-1:0] fc_b_rd;
 
     wire                         fc_acc_we;
     wire [FC_ACC_AW-1:0]         fc_acc_wa;
-    wire signed [ACC_WIDTH-1:0]  fc_acc_wd;
+    wire signed [FC_ACC_WIDTH-1:0] fc_acc_wd;
+    wire signed [ACC_WIDTH-1:0]  fc_acc_wd_ext;
     reg  [FC_ACC_AW-1:0]         fc_acc_ra;
     wire signed [ACC_WIDTH-1:0]  fc_acc_rd;
 
@@ -231,14 +291,14 @@ module qhar_tiny_int8_top_mc #(
         .rd_pack_addr(conv1_w_pack_ra),
         .rd_pack_data(conv1_w_pack_rd)
     );
-    bram_sp #(.DATA_WIDTH(ACC_WIDTH),  .DEPTH(CONV1_B_DEPTH),    .ADDR_WIDTH(CONV1_B_AW),    .STYLE("distributed")) u_conv1_b_bram   (.clk(clk), .wr_en(conv1_b_we),   .wr_addr(conv1_b_wa),   .wr_data(conv1_b_wd),   .rd_addr(conv1_b_ra),    .rd_data(conv1_b_rd));
+    bram_sp #(.DATA_WIDTH(CONV1_ACC_WIDTH), .DEPTH(CONV1_B_DEPTH),    .ADDR_WIDTH(CONV1_B_AW),    .STYLE("distributed")) u_conv1_b_bram   (.clk(clk), .wr_en(conv1_b_we),   .wr_addr(conv1_b_wa),   .wr_data(conv1_b_wd),   .rd_addr(conv1_b_ra),    .rd_data(conv1_b_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(CONV1_RELU_DEPTH), .ADDR_WIDTH(CONV1_RELU_AW), .STYLE("block"))       u_conv1_relu_bram(.clk(clk), .wr_en(conv1_relu_we),.wr_addr(conv1_relu_wa),.wr_data(conv1_relu_wd),.rd_addr(conv1_relu_ra), .rd_data(conv1_relu_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(CONV2_W_DEPTH),    .ADDR_WIDTH(CONV2_W_AW),    .STYLE("block"))       u_conv2_w_bram   (.clk(clk), .wr_en(conv2_w_we),   .wr_addr(conv2_w_wa),   .wr_data(conv2_w_wd),   .rd_addr(conv2_w_ra),    .rd_data(conv2_w_rd));
-    bram_sp #(.DATA_WIDTH(ACC_WIDTH),  .DEPTH(CONV2_B_DEPTH),    .ADDR_WIDTH(CONV2_B_AW),    .STYLE("distributed")) u_conv2_b_bram   (.clk(clk), .wr_en(conv2_b_we),   .wr_addr(conv2_b_wa),   .wr_data(conv2_b_wd),   .rd_addr(conv2_b_ra),    .rd_data(conv2_b_rd));
+    bram_sp #(.DATA_WIDTH(CONV2_ACC_WIDTH), .DEPTH(CONV2_B_DEPTH),    .ADDR_WIDTH(CONV2_B_AW),    .STYLE("distributed")) u_conv2_b_bram   (.clk(clk), .wr_en(conv2_b_we),   .wr_addr(conv2_b_wa),   .wr_data(conv2_b_wd),   .rd_addr(conv2_b_ra),    .rd_data(conv2_b_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(GAP_INT8_DEPTH),   .ADDR_WIDTH(GAP_INT8_AW),   .STYLE("distributed")) u_gap_int8_bram  (.clk(clk), .wr_en(gap_int8_we),  .wr_addr(gap_int8_wa),  .wr_data(gap_int8_wd),  .rd_addr(gap_int8_ra),   .rd_data(gap_int8_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(FC_W_DEPTH),       .ADDR_WIDTH(FC_W_AW),       .STYLE("distributed")) u_fc_w_bram      (.clk(clk), .wr_en(fc_w_we),      .wr_addr(fc_w_wa),      .wr_data(fc_w_wd),      .rd_addr(fc_w_ra),       .rd_data(fc_w_rd));
-    bram_sp #(.DATA_WIDTH(ACC_WIDTH),  .DEPTH(FC_B_DEPTH),       .ADDR_WIDTH(FC_B_AW),       .STYLE("distributed")) u_fc_b_bram      (.clk(clk), .wr_en(fc_b_we),      .wr_addr(fc_b_wa),      .wr_data(fc_b_wd),      .rd_addr(fc_b_ra),       .rd_data(fc_b_rd));
-    bram_sp #(.DATA_WIDTH(ACC_WIDTH),  .DEPTH(FC_ACC_DEPTH),     .ADDR_WIDTH(FC_ACC_AW),     .STYLE("distributed")) u_fc_acc_bram    (.clk(clk), .wr_en(fc_acc_we),    .wr_addr(fc_acc_wa),    .wr_data(fc_acc_wd),    .rd_addr(fc_acc_ra),     .rd_data(fc_acc_rd));
+    bram_sp #(.DATA_WIDTH(FC_ACC_WIDTH), .DEPTH(FC_B_DEPTH),       .ADDR_WIDTH(FC_B_AW),       .STYLE("distributed")) u_fc_b_bram      (.clk(clk), .wr_en(fc_b_we),      .wr_addr(fc_b_wa),      .wr_data(fc_b_wd),      .rd_addr(fc_b_ra),       .rd_data(fc_b_rd));
+    bram_sp #(.DATA_WIDTH(ACC_WIDTH),    .DEPTH(FC_ACC_DEPTH),     .ADDR_WIDTH(FC_ACC_AW),     .STYLE("distributed")) u_fc_acc_bram    (.clk(clk), .wr_en(fc_acc_we),    .wr_addr(fc_acc_wa),    .wr_data(fc_acc_wd_ext),.rd_addr(fc_acc_ra),     .rd_data(fc_acc_rd));
 
     // ========================================================================
     // cfg-write routing
@@ -253,7 +313,8 @@ module qhar_tiny_int8_top_mc #(
 
     assign conv1_b_we = cfg_we && (cfg_target == CFG_CONV1_B) && (cfg_addr < CONV1_B_DEPTH);
     assign conv1_b_wa = cfg_addr[CONV1_B_AW-1:0];
-    assign conv1_b_wd = cfg_wdata;
+    assign conv1_b_wd = sat_to_conv1_acc(cfg_wdata);
+    assign conv1_acc_wd_ext = conv1_acc_wd;
 
     assign conv2_w_we = cfg_we && (cfg_target == CFG_CONV2_W) && (cfg_addr < CONV2_W_DEPTH);
     assign conv2_w_wa = cfg_addr[CONV2_W_AW-1:0];
@@ -261,7 +322,8 @@ module qhar_tiny_int8_top_mc #(
 
     assign conv2_b_we = cfg_we && (cfg_target == CFG_CONV2_B) && (cfg_addr < CONV2_B_DEPTH);
     assign conv2_b_wa = cfg_addr[CONV2_B_AW-1:0];
-    assign conv2_b_wd = cfg_wdata;
+    assign conv2_b_wd = sat_to_conv2_acc(cfg_wdata);
+    assign conv2_acc_wd_ext = conv2_acc_wd;
 
     assign fc_w_we    = cfg_we && (cfg_target == CFG_FC_W)    && (cfg_addr < FC_W_DEPTH);
     assign fc_w_wa    = cfg_addr[FC_W_AW-1:0];
@@ -269,7 +331,8 @@ module qhar_tiny_int8_top_mc #(
 
     assign fc_b_we    = cfg_we && (cfg_target == CFG_FC_B)    && (cfg_addr < FC_B_DEPTH);
     assign fc_b_wa    = cfg_addr[FC_B_AW-1:0];
-    assign fc_b_wd    = cfg_wdata;
+    assign fc_b_wd    = sat_to_fc_acc(cfg_wdata);
+    assign fc_acc_wd_ext = fc_acc_wd;
 
     // ========================================================================
     // Engine instances
@@ -293,7 +356,7 @@ module qhar_tiny_int8_top_mc #(
         .STRIDE(1),
         .LANES(PAR_MAC),
         .DATA_WIDTH(DATA_WIDTH),
-        .ACC_WIDTH(ACC_WIDTH)
+        .ACC_WIDTH(CONV1_ACC_WIDTH)
     ) u_conv1_engine (
         .clk(clk),
         .rst(rst),
@@ -319,7 +382,7 @@ module qhar_tiny_int8_top_mc #(
         .PAD(PAD2),
         .STRIDE(1),
         .DATA_WIDTH(DATA_WIDTH),
-        .ACC_WIDTH(ACC_WIDTH)
+        .ACC_WIDTH(CONV2_ACC_WIDTH)
     ) u_conv2_engine (
         .clk(clk),
         .rst(rst),
@@ -341,7 +404,7 @@ module qhar_tiny_int8_top_mc #(
         .IN_FEATURES(C2),
         .OUT_FEATURES(NUM_CLASSES),
         .DATA_WIDTH(DATA_WIDTH),
-        .ACC_WIDTH(ACC_WIDTH)
+        .ACC_WIDTH(FC_ACC_WIDTH)
     ) u_fc_engine (
         .clk(clk),
         .rst(rst),
@@ -423,13 +486,13 @@ module qhar_tiny_int8_top_mc #(
     wire req_out_conv1_fire;
     wire req_out_conv2_fire;
     wire signed [DATA_WIDTH-1:0] req_relu_y;
-    wire signed [ACC_WIDTH-1:0]  req_relu_ext;
+    wire signed [GAP_ACC_WIDTH-1:0] req_relu_gap_ext;
 
     assign req_out_fire       = req_out_valid && req_tag_valid_s3;
     assign req_out_conv1_fire = req_out_fire && !req_tag_is_conv2_s3;
     assign req_out_conv2_fire = req_out_fire &&  req_tag_is_conv2_s3;
     assign req_relu_y          = relu_int8(req_y_out);
-    assign req_relu_ext        = {{(ACC_WIDTH-DATA_WIDTH){req_relu_y[DATA_WIDTH-1]}}, req_relu_y};
+    assign req_relu_gap_ext    = req_relu_y;
 
     // ========================================================================
     // Sat / ReLU helpers
@@ -467,20 +530,20 @@ module qhar_tiny_int8_top_mc #(
     reg [31:0] conv2_req_out_count;
     reg [31:0] conv2_gap_ch;
     reg [31:0] conv2_gap_t;
-    reg [ACC_WIDTH-1:0] gap_div_dividend;
-    reg [ACC_WIDTH-1:0] gap_div_quotient;
-    reg [ACC_WIDTH:0]   gap_div_remainder;
+    reg [GAP_ACC_WIDTH-1:0] gap_div_dividend;
+    reg [GAP_ACC_WIDTH-1:0] gap_div_quotient;
+    reg [GAP_ACC_WIDTH:0]   gap_div_remainder;
     reg [31:0]          gap_div_count;
 
     wire conv1_out_last_fire;
     wire conv2_out_last_fire;
-    wire [ACC_WIDTH:0] gap_div_divisor;
-    wire [ACC_WIDTH:0] gap_div_trial;
+    wire [GAP_ACC_WIDTH:0] gap_div_divisor;
+    wire [GAP_ACC_WIDTH:0] gap_div_trial;
 
     assign conv1_out_last_fire = req_out_conv1_fire && (conv1_req_out_count == CONV1_ACC_DEPTH-1);
     assign conv2_out_last_fire = req_out_conv2_fire && (conv2_req_out_count == CONV2_ACC_DEPTH-1);
     assign gap_div_divisor = T_IN;
-    assign gap_div_trial = {gap_div_remainder[ACC_WIDTH-1:0], gap_div_dividend[ACC_WIDTH-1]};
+    assign gap_div_trial = {gap_div_remainder[GAP_ACC_WIDTH-1:0], gap_div_dividend[GAP_ACC_WIDTH-1]};
 
     integer clear_idx;
 
@@ -537,15 +600,15 @@ module qhar_tiny_int8_top_mc #(
             conv2_req_out_count <= 32'd0;
             conv2_gap_ch        <= 32'd0;
             conv2_gap_t         <= 32'd0;
-            gap_div_dividend    <= {ACC_WIDTH{1'b0}};
-            gap_div_quotient    <= {ACC_WIDTH{1'b0}};
-            gap_div_remainder   <= {(ACC_WIDTH+1){1'b0}};
+            gap_div_dividend    <= {GAP_ACC_WIDTH{1'b0}};
+            gap_div_quotient    <= {GAP_ACC_WIDTH{1'b0}};
+            gap_div_remainder   <= {(GAP_ACC_WIDTH+1){1'b0}};
             gap_div_count       <= 32'd0;
             for (clear_idx = 0; clear_idx < NUM_CLASSES; clear_idx = clear_idx + 1) begin
                 output_mem[clear_idx] <= {ACC_WIDTH{1'b0}};
             end
             for (clear_idx = 0; clear_idx < C2; clear_idx = clear_idx + 1) begin
-                gap_sum_mem[clear_idx] <= {ACC_WIDTH{1'b0}};
+                gap_sum_mem[clear_idx] <= {GAP_ACC_WIDTH{1'b0}};
             end
         end else begin
             conv1_start   <= 1'b0;
@@ -556,10 +619,10 @@ module qhar_tiny_int8_top_mc #(
 
             conv1_stream_valid <= conv1_acc_we;
             conv1_stream_addr  <= conv1_acc_wa;
-            conv1_stream_acc   <= conv1_acc_wd;
+            conv1_stream_acc   <= conv1_acc_wd_ext;
             conv2_stream_valid <= conv2_acc_we;
             conv2_stream_addr  <= conv2_acc_wa;
-            conv2_stream_acc   <= conv2_acc_wd;
+            conv2_stream_acc   <= conv2_acc_wd_ext;
 
             req_tag_valid_s3 <= req_tag_valid_s2;
             req_tag_valid_s2 <= req_tag_valid_s1;
@@ -595,7 +658,7 @@ module qhar_tiny_int8_top_mc #(
             end
 
             if (req_out_conv2_fire) begin
-                gap_sum_mem[conv2_gap_ch] <= gap_sum_mem[conv2_gap_ch] + req_relu_ext;
+                gap_sum_mem[conv2_gap_ch] <= gap_sum_mem[conv2_gap_ch] + req_relu_gap_ext;
                 conv2_req_out_count <= conv2_req_out_count + 32'd1;
                 if (conv2_gap_t == T_IN-1) begin
                     conv2_gap_t  <= 32'd0;
@@ -652,7 +715,7 @@ module qhar_tiny_int8_top_mc #(
                 S_CONV2_PREP: begin
                     conv2_start <= 1'b1;
                     for (clear_idx = 0; clear_idx < C2; clear_idx = clear_idx + 1) begin
-                        gap_sum_mem[clear_idx] <= {ACC_WIDTH{1'b0}};
+                        gap_sum_mem[clear_idx] <= {GAP_ACC_WIDTH{1'b0}};
                     end
                     state <= S_CONV2_RUN;
                 end
@@ -671,9 +734,9 @@ module qhar_tiny_int8_top_mc #(
                 end
 
                 S_GAP_DIV_INIT: begin
-                    gap_div_dividend  <= gap_sum_mem[post_idx][ACC_WIDTH-1:0];
-                    gap_div_quotient  <= {ACC_WIDTH{1'b0}};
-                    gap_div_remainder <= {(ACC_WIDTH+1){1'b0}};
+                    gap_div_dividend  <= gap_sum_mem[post_idx][GAP_ACC_WIDTH-1:0];
+                    gap_div_quotient  <= {GAP_ACC_WIDTH{1'b0}};
+                    gap_div_remainder <= {(GAP_ACC_WIDTH+1){1'b0}};
                     gap_div_count     <= 32'd0;
                     state             <= S_GAP_DIV_STEP;
                 end
@@ -681,13 +744,13 @@ module qhar_tiny_int8_top_mc #(
                 S_GAP_DIV_STEP: begin
                     if (gap_div_trial >= gap_div_divisor) begin
                         gap_div_remainder <= gap_div_trial - gap_div_divisor;
-                        gap_div_quotient  <= {gap_div_quotient[ACC_WIDTH-2:0], 1'b1};
+                        gap_div_quotient  <= {gap_div_quotient[GAP_ACC_WIDTH-2:0], 1'b1};
                     end else begin
                         gap_div_remainder <= gap_div_trial;
-                        gap_div_quotient  <= {gap_div_quotient[ACC_WIDTH-2:0], 1'b0};
+                        gap_div_quotient  <= {gap_div_quotient[GAP_ACC_WIDTH-2:0], 1'b0};
                     end
-                    gap_div_dividend <= {gap_div_dividend[ACC_WIDTH-2:0], 1'b0};
-                    if (gap_div_count == ACC_WIDTH-1) begin
+                    gap_div_dividend <= {gap_div_dividend[GAP_ACC_WIDTH-2:0], 1'b0};
+                    if (gap_div_count == GAP_ACC_WIDTH-1) begin
                         state <= S_GAP_WRITE;
                     end else begin
                         gap_div_count <= gap_div_count + 32'd1;

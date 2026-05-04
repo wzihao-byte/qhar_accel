@@ -41,6 +41,12 @@ module mac4_int8 #(
 
     reg signed [ACC_WIDTH-1:0] mac_sum_r;
     integer sum_lane;
+    wire signed [ACC_WIDTH:0] acc_sum_ext;
+
+    localparam signed [ACC_WIDTH-1:0] ACC_MAX = {1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH-1:0] ACC_MIN = {1'b1, {(ACC_WIDTH-1){1'b0}}};
+    localparam signed [ACC_WIDTH:0] ACC_MAX_EXT = {1'b0, 1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH:0] ACC_MIN_EXT = {1'b1, 1'b1, {(ACC_WIDTH-1){1'b0}}};
 
     always @(*) begin
         mac_sum_r = {ACC_WIDTH{1'b0}};
@@ -49,7 +55,10 @@ module mac4_int8 #(
         end
     end
 
+    assign acc_sum_ext = {acc_in[ACC_WIDTH-1], acc_in} + {mac_sum_r[ACC_WIDTH-1], mac_sum_r};
     assign mac_sum = mac_sum_r;
-    assign acc_out = acc_in + mac_sum_r;
+    assign acc_out = (acc_sum_ext > ACC_MAX_EXT) ? ACC_MAX :
+                     (acc_sum_ext < ACC_MIN_EXT) ? ACC_MIN :
+                     acc_sum_ext[ACC_WIDTH-1:0];
 
 endmodule
