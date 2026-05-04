@@ -30,6 +30,11 @@ module tb_qhar_tiny_int8_top_mc;
     wire signed [31:0] logit0_out;
     wire signed [31:0] logit1_out;
     wire signed [31:0] logit2_out;
+    wire [31:0] total_cycle_count;
+    wire [31:0] conv1_cycle_count;
+    wire [31:0] conv2_cycle_count;
+    wire [31:0] gap_cycle_count;
+    wire [31:0] fc_cycle_count;
 
     reg signed [7:0] input_mem_tb [0:(C_IN*T_IN)-1];
     reg signed [7:0] conv1_weight_tb [0:(C1*C_IN*K1)-1];
@@ -59,6 +64,7 @@ module tb_qhar_tiny_int8_top_mc;
     integer mid_idx;
     integer read_count;
     integer timeout;
+    integer seen_done;
     integer acc;
     integer gap_sum;
     integer best_class;
@@ -99,7 +105,12 @@ module tb_qhar_tiny_int8_top_mc;
         .class_out(class_out),
         .logit0_out(logit0_out),
         .logit1_out(logit1_out),
-        .logit2_out(logit2_out)
+        .logit2_out(logit2_out),
+        .total_cycle_count(total_cycle_count),
+        .conv1_cycle_count(conv1_cycle_count),
+        .conv2_cycle_count(conv2_cycle_count),
+        .gap_cycle_count(gap_cycle_count),
+        .fc_cycle_count(fc_cycle_count)
     );
 
     initial begin
@@ -147,14 +158,46 @@ module tb_qhar_tiny_int8_top_mc;
         @(posedge clk);
         start = 1'b0;
 
-        wait(done == 1'b1);
-        #1;
+        timeout = 0;
+        seen_done = 0;
+        while ((seen_done == 0) && (timeout < 100000)) begin
+            @(posedge clk);
+            #1;
+            if (done === 1'b1) begin
+                seen_done = 1;
+            end else begin
+                timeout = timeout + 1;
+            end
+        end
+        if (seen_done == 0) begin
+            $display("FAIL tb_qhar_tiny_int8_top_mc done not asserted within timeout");
+            errors = errors + 1;
+        end
 
         if (!output_valid) begin
             $display("FAIL tb_qhar_tiny_int8_top_mc invalid output_valid done=%0b output_valid=%0b",
                      done, output_valid);
             errors = errors + 1;
         end
+        if (total_cycle_count == 32'd0 ||
+            conv1_cycle_count == 32'd0 ||
+            conv2_cycle_count == 32'd0 ||
+            gap_cycle_count == 32'd0 ||
+            fc_cycle_count == 32'd0) begin
+            $display("FAIL tb_qhar_tiny_int8_top_mc zero performance counter total=%0d conv1=%0d conv2=%0d gap=%0d fc=%0d",
+                     total_cycle_count, conv1_cycle_count, conv2_cycle_count,
+                     gap_cycle_count, fc_cycle_count);
+            errors = errors + 1;
+        end
+        if (total_cycle_count !== (conv1_cycle_count + conv2_cycle_count + gap_cycle_count + fc_cycle_count)) begin
+            $display("FAIL tb_qhar_tiny_int8_top_mc counter sum mismatch total=%0d conv1=%0d conv2=%0d gap=%0d fc=%0d",
+                     total_cycle_count, conv1_cycle_count, conv2_cycle_count,
+                     gap_cycle_count, fc_cycle_count);
+            errors = errors + 1;
+        end
+        $display("tb_qhar_tiny_int8_top_mc cycles total=%0d conv1=%0d conv2=%0d gap=%0d fc=%0d",
+                 total_cycle_count, conv1_cycle_count, conv2_cycle_count,
+                 gap_cycle_count, fc_cycle_count);
 
         compare_internal;
 

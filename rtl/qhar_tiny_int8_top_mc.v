@@ -47,7 +47,12 @@ module qhar_tiny_int8_top_mc #(
     output reg  [2:0]                        class_out,
     output wire signed [ACC_WIDTH-1:0]       logit0_out,
     output wire signed [ACC_WIDTH-1:0]       logit1_out,
-    output wire signed [ACC_WIDTH-1:0]       logit2_out
+    output wire signed [ACC_WIDTH-1:0]       logit2_out,
+    output reg  [31:0]                       total_cycle_count,
+    output reg  [31:0]                       conv1_cycle_count,
+    output reg  [31:0]                       conv2_cycle_count,
+    output reg  [31:0]                       gap_cycle_count,
+    output reg  [31:0]                       fc_cycle_count
 );
 
     localparam PAD1 = K1 / 2;
@@ -474,11 +479,22 @@ module qhar_tiny_int8_top_mc #(
     wire conv2_out_last_fire;
     wire [ACC_WIDTH:0] gap_div_divisor;
     wire [ACC_WIDTH:0] gap_div_trial;
+    wire perf_count_active;
+    wire perf_count_conv1;
+    wire perf_count_conv2;
+    wire perf_count_gap;
+    wire perf_count_fc;
 
     assign conv1_out_last_fire = req_out_conv1_fire && (conv1_req_out_count == CONV1_ACC_DEPTH-1);
     assign conv2_out_last_fire = req_out_conv2_fire && (conv2_req_out_count == CONV2_ACC_DEPTH-1);
     assign gap_div_divisor = T_IN;
     assign gap_div_trial = {gap_div_remainder[ACC_WIDTH-1:0], gap_div_dividend[ACC_WIDTH-1]};
+    assign perf_count_active = (state != S_IDLE) && (state != S_DONE);
+    assign perf_count_conv1  = (state == S_CONV1_PREP) || (state == S_CONV1_RUN) || (state == S_CONV1_DRAIN);
+    assign perf_count_conv2  = (state == S_CONV2_PREP) || (state == S_CONV2_RUN) || (state == S_CONV2_DRAIN);
+    assign perf_count_gap    = (state == S_GAP_DIV_INIT) || (state == S_GAP_DIV_STEP) || (state == S_GAP_WRITE);
+    assign perf_count_fc     = (state == S_FC_PREP) || (state == S_FC_RUN) ||
+                               (state == S_ARG_R) || (state == S_ARG_W) || (state == S_ARG_X);
 
     integer clear_idx;
 
@@ -539,6 +555,11 @@ module qhar_tiny_int8_top_mc #(
             gap_div_quotient    <= {ACC_WIDTH{1'b0}};
             gap_div_remainder   <= {(ACC_WIDTH+1){1'b0}};
             gap_div_count       <= 32'd0;
+            total_cycle_count   <= 32'd0;
+            conv1_cycle_count   <= 32'd0;
+            conv2_cycle_count   <= 32'd0;
+            gap_cycle_count     <= 32'd0;
+            fc_cycle_count      <= 32'd0;
             for (clear_idx = 0; clear_idx < NUM_CLASSES; clear_idx = clear_idx + 1) begin
                 output_mem[clear_idx] <= {ACC_WIDTH{1'b0}};
             end
@@ -551,6 +572,30 @@ module qhar_tiny_int8_top_mc #(
             fc_start      <= 1'b0;
             conv1_relu_we <= 1'b0;
             gap_int8_we   <= 1'b0;
+
+            if (state == S_IDLE && start) begin
+                total_cycle_count <= 32'd0;
+                conv1_cycle_count <= 32'd0;
+                conv2_cycle_count <= 32'd0;
+                gap_cycle_count   <= 32'd0;
+                fc_cycle_count    <= 32'd0;
+            end else begin
+                if (perf_count_active) begin
+                    total_cycle_count <= total_cycle_count + 32'd1;
+                end
+                if (perf_count_conv1) begin
+                    conv1_cycle_count <= conv1_cycle_count + 32'd1;
+                end
+                if (perf_count_conv2) begin
+                    conv2_cycle_count <= conv2_cycle_count + 32'd1;
+                end
+                if (perf_count_gap) begin
+                    gap_cycle_count <= gap_cycle_count + 32'd1;
+                end
+                if (perf_count_fc) begin
+                    fc_cycle_count <= fc_cycle_count + 32'd1;
+                end
+            end
 
             conv1_stream_valid <= conv1_acc_we;
             conv1_stream_addr  <= conv1_acc_wa;

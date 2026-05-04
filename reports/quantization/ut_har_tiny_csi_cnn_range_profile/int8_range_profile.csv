@@ -1,0 +1,11 @@
+tensor,dtype,min,max,abs_max,signed_bits_required,num_values
+conv1_acc_int32,torch.int32,-893450,302629,893450,21,256000
+conv1_post_relu_int8,torch.int8,0,121,121,8,256000
+conv1_pre_relu_int8,torch.int8,-123,42,123,8,256000
+conv2_acc_int32,torch.int32,-36766,19687,36766,17,512000
+conv2_post_relu_int8,torch.int8,0,125,125,8,512000
+conv2_pre_relu_int8,torch.int8,-124,66,124,8,512000
+gap_int8,torch.int8,0,116,116,8,2048
+input_int8,torch.int8,-41,123,123,8,1440000
+logits_dequant,torch.float32,-6,5,6,4,448
+logits_int8,torch.int8,-110,86,110,8,448

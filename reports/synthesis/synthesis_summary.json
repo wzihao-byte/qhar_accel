@@ -2,20 +2,20 @@
   "parsed": {
     "BRAM": "11.5",
     "DSP": "15",
-    "FF": "6461",
-    "LUT": "4224",
-    "WNS": -5.727,
-    "estimated_fmax_mhz": 63.585,
+    "FF": "6458",
+    "LUT": "4537",
+    "WNS": 0.769,
+    "estimated_fmax_mhz": 108.331,
     "target_clock_period_ns": 10.0
   },
   "report_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis",
   "row": {
     "BRAM": "11.5",
     "DSP": "15",
-    "FF": "6461",
-    "LUT": "4224",
-    "WNS": -5.727,
-    "estimated_fmax_mhz": 63.585,
+    "FF": "6458",
+    "LUT": "4537",
+    "WNS": 0.769,
+    "estimated_fmax_mhz": 108.331,
     "status": "ok",
     "target_clock_period_ns": 10.0,
     "top": "qhar_tiny_int8_top_mc_impl"

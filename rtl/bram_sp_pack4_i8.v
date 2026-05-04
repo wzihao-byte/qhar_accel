@@ -10,7 +10,8 @@
 // GROUP_SIZE allows per-group padding in the packed view. With GROUP_SIZE set
 // to the number of Conv taps per output channel, scalar cfg addresses keep the
 // original dense layout while packed reads get one padded 4-lane group space
-// per output channel.
+// per output channel. The scalar write side is staged by one cycle so constant
+// group mapping does not sit directly on a BRAM address setup path.
 
 module bram_sp_pack4_i8 #(
     parameter SCALAR_DEPTH  = 256,
@@ -32,23 +33,41 @@ module bram_sp_pack4_i8 #(
 
     (* ram_style = STYLE *) reg [4*`INT8_WIDTH-1:0] mem [0:PACK_DEPTH-1];
 
-    wire [PACK_ADDR_W-1:0] wr_pack_addr;
-    wire [1:0]             wr_lane;
-    wire [31:0]            wr_group;
-    wire [31:0]            wr_group_offset;
+    reg [PACK_ADDR_W-1:0] wr_pack_addr_calc;
+    reg [1:0]             wr_lane_calc;
+    reg                   wr_en_s1;
+    reg [PACK_ADDR_W-1:0] wr_pack_addr_s1;
+    reg [1:0]             wr_lane_s1;
+    reg signed [`INT8_WIDTH-1:0] wr_data_s1;
 
-    assign wr_group        = wr_addr / GROUP_SIZE;
-    assign wr_group_offset = wr_addr - (wr_group * GROUP_SIZE);
-    assign wr_pack_addr    = (wr_group * PACKS_PER_GROUP) + (wr_group_offset / 4);
-    assign wr_lane         = wr_group_offset[1:0];
+    integer map_group;
+    integer map_offset;
+
+    always @(*) begin
+        wr_pack_addr_calc = {PACK_ADDR_W{1'b0}};
+        wr_lane_calc      = 2'd0;
+        for (map_group = 0; map_group < GROUPS; map_group = map_group + 1) begin
+            if ((wr_addr >= (map_group * GROUP_SIZE)) &&
+                (wr_addr < ((map_group + 1) * GROUP_SIZE))) begin
+                map_offset = wr_addr - (map_group * GROUP_SIZE);
+                wr_pack_addr_calc = (map_group * PACKS_PER_GROUP) + (map_offset >> 2);
+                wr_lane_calc      = map_offset[1:0];
+            end
+        end
+    end
 
     always @(posedge clk) begin
-        if (wr_en) begin
-            case (wr_lane)
-                2'd0: mem[wr_pack_addr][7:0]   <= wr_data;
-                2'd1: mem[wr_pack_addr][15:8]  <= wr_data;
-                2'd2: mem[wr_pack_addr][23:16] <= wr_data;
-                2'd3: mem[wr_pack_addr][31:24] <= wr_data;
+        wr_en_s1        <= wr_en;
+        wr_pack_addr_s1 <= wr_pack_addr_calc;
+        wr_lane_s1      <= wr_lane_calc;
+        wr_data_s1      <= wr_data;
+
+        if (wr_en_s1) begin
+            case (wr_lane_s1)
+                2'd0: mem[wr_pack_addr_s1][7:0]   <= wr_data_s1;
+                2'd1: mem[wr_pack_addr_s1][15:8]  <= wr_data_s1;
+                2'd2: mem[wr_pack_addr_s1][23:16] <= wr_data_s1;
+                2'd3: mem[wr_pack_addr_s1][31:24] <= wr_data_s1;
                 default: ;
             endcase
         end

@@ -11,14 +11,19 @@
 module mac4_int8 #(
     parameter DATA_WIDTH = `INT8_WIDTH,
     parameter ACC_WIDTH  = `INT32_WIDTH,
-    parameter LANES      = 4
+    parameter LANES      = 4,
+    parameter PIPELINE   = 0
 ) (
+    input  wire                              clk,
+    input  wire                              rst,
+    input  wire                              in_valid,
     input  wire signed [ACC_WIDTH-1:0]       acc_in,
     input  wire [LANES*DATA_WIDTH-1:0]       act_pack,
     input  wire [LANES*DATA_WIDTH-1:0]       weight_pack,
     input  wire [LANES-1:0]                  valid_mask,
     output wire signed [ACC_WIDTH-1:0]       mac_sum,
-    output wire signed [ACC_WIDTH-1:0]       acc_out
+    output wire signed [ACC_WIDTH-1:0]       acc_out,
+    output wire                              out_valid
 );
 
     wire signed [DATA_WIDTH-1:0] act0;
@@ -63,7 +68,40 @@ module mac4_int8 #(
     assign prod3_ext = valid_mask[3] ? {{(ACC_WIDTH-(2*DATA_WIDTH)){prod3_raw[(2*DATA_WIDTH)-1]}}, prod3_raw}
                                      : {ACC_WIDTH{1'b0}};
 
-    assign mac_sum = prod0_ext + prod1_ext + prod2_ext + prod3_ext;
-    assign acc_out = acc_in + mac_sum;
+    wire signed [ACC_WIDTH-1:0] mac_sum_comb;
+    wire signed [ACC_WIDTH-1:0] acc_out_comb;
+
+    assign mac_sum_comb = prod0_ext + prod1_ext + prod2_ext + prod3_ext;
+    assign acc_out_comb = acc_in + mac_sum_comb;
+
+    generate
+        if (PIPELINE != 0) begin : gen_pipelined
+            reg signed [ACC_WIDTH-1:0] mac_sum_r;
+            reg signed [ACC_WIDTH-1:0] acc_out_r;
+            reg                        out_valid_r;
+
+            always @(posedge clk) begin
+                if (rst) begin
+                    mac_sum_r   <= {ACC_WIDTH{1'b0}};
+                    acc_out_r   <= {ACC_WIDTH{1'b0}};
+                    out_valid_r <= 1'b0;
+                end else begin
+                    out_valid_r <= in_valid;
+                    if (in_valid) begin
+                        mac_sum_r <= mac_sum_comb;
+                        acc_out_r <= acc_out_comb;
+                    end
+                end
+            end
+
+            assign mac_sum   = mac_sum_r;
+            assign acc_out   = acc_out_r;
+            assign out_valid = out_valid_r;
+        end else begin : gen_comb
+            assign mac_sum   = mac_sum_comb;
+            assign acc_out   = acc_out_comb;
+            assign out_valid = in_valid;
+        end
+    endgenerate
 
 endmodule

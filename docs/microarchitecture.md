@@ -75,6 +75,13 @@ acc_out = acc_in + sign_extend(product)
 
 It is the arithmetic primitive for Conv1D and FC datapaths.
 
+`mac4_int8` is the four-lane packed Conv1 primitive. Each lane performs
+signed INT8 x signed INT8 multiplication, masked lanes contribute zero, and
+the lane products are summed into a signed INT32 result. The default
+`PIPELINE=0` mode remains combinational for older engines. With `PIPELINE=1`,
+`mac_sum`, `acc_out`, and `out_valid` are registered by one cycle so the
+packed Conv1 engine can keep multiplication separate from accumulation.
+
 ## ReLU
 
 `relu` clamps signed INT8 values:
@@ -265,11 +272,63 @@ observable top is not optimized away. `synth_design` completed for
 `72 warnings`. The synthesis log reported 17 DSP48E1 cells, 723,646 FF
 primitives, 711,248 LUT primitives, and 310,730 MUXF7/MUXF8 cells. This shows
 that MAC reuse was present but the large packed memories still inferred FF/MUX
-fabric. The checked RTL now contains the first BRAM-port revision:
-`bram_sp`, addr/data versions of the MC Conv and GAP engines, `fc_engine_bram`,
-and a BRAM-backed `qhar_tiny_int8_top_mc`. The next architecture evidence step
-is to rerun simulation and synthesis on that refactor. Detailed evidence is
-recorded in `docs/synthesis_evidence.md`.
+fabric.
+
+The checked RTL now uses BRAM-style storage, a packed4 Conv1
+line/window-buffer engine, and a serial configuration implementation wrapper
+for routed evidence. `qhar_tiny_int8_top_mc_impl` completes route on
+`xc7a35tcpg236-1` at a 10 ns clock with positive routed setup slack. Detailed
+evidence is recorded in `docs/synthesis_evidence.md`.
+
+## Pipelined Packed4 Conv1 Engine
+
+`conv1d_engine_mc_pack4_lb` is the current Conv1 engine for the full-size
+multi-cycle top. It keeps a line/window-buffer direction and generates the
+current packed activation group directly from the window state rather than
+materializing a full im2col activation matrix.
+
+The timing-clean Conv1 pipeline is:
+
+```text
+1. Issue group/tap/channel/output indices and lane-valid mask.
+2. Align the synchronous packed weight read from bram_sp_pack4_i8.
+3. Register the activation pack generated from the window buffer.
+4. Run mac4_int8 with PIPELINE=1.
+5. Add the registered mac_sum into the Conv1 INT32 accumulator.
+```
+
+This cuts the old routed critical path:
+
+```text
+packed group/window select -> mac4_int8 -> acc_reg
+```
+
+into explicit pipeline stages. FSM completion is tied to pipeline drain, so
+`done` is asserted only after the final output has consumed the last valid
+MAC result.
+
+`bram_sp_pack4_i8` stores Conv1 weights as packed groups of four INT8 values
+for the read side while preserving scalar configuration writes. Scalar writes
+are staged internally by one cycle and decoded with constant range checks so
+address division and modulo do not sit on the BRAM write setup path.
+
+## Performance Counters
+
+`qhar_tiny_int8_top_mc` exposes optional simulation-visible performance
+counters:
+
+```text
+total_cycle_count
+conv1_cycle_count
+conv2_cycle_count
+gap_cycle_count
+fc_cycle_count
+```
+
+The counters reset on `start`, count active FSM time by stage, and are checked
+by the top-level testbench. The implementation wrapper currently keeps these
+signals internal to avoid increasing package I/O; a board or IP wrapper should
+map them into a CSR register file.
 
 ## Requantization Hook
 
