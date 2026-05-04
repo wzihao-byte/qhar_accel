@@ -75,6 +75,9 @@ Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4.vvp") (Join-Path
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4_lb.vvp"), "rtl\bram_sp.v", "rtl\bram_sp_pack4_i8.v", "rtl\mac4_int8.v", "rtl\conv1d_engine_mc_pack4_lb.v", "tb\verilog\tb_conv1d_engine_mc_pack4_lb.v") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_lb_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4_lb.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_lb_sim.log")
 
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-DQHAR_TB_CONV1_PACK_LANES=2", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4_lb_lanes2.vvp"), "rtl\bram_sp.v", "rtl\bram_sp_pack4_i8.v", "rtl\mac4_int8.v", "rtl\conv1d_engine_mc_pack4_lb.v", "tb\verilog\tb_conv1d_engine_mc_pack4_lb.v") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_lb_lanes2_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4_lb_lanes2.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_lb_lanes2_sim.log")
+
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_gap_engine_mc.vvp"), "rtl\bram_sp.v", "rtl\gap_engine_mc.v", "tb\verilog\tb_gap_engine_mc.v") (Join-Path $LogDir "tb_gap_engine_mc_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_gap_engine_mc.vvp") (Join-Path $LogDir "tb_gap_engine_mc_sim.log")
 
@@ -107,3 +110,21 @@ Invoke-Logged $Iverilog @(
     "tb\verilog\tb_qhar_tiny_int8_top_mc.v"
 ) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp") (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_sim.log")
+
+Invoke-Logged $Iverilog @(
+    "-g2012", "-I", "rtl", "-DQHAR_PROFILE_COST",
+    "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc_cost.vvp"),
+    "rtl\bram_sp.v",
+    "rtl\bram_sp_pack4_i8.v",
+    "rtl\mac4_int8.v",
+    "rtl\conv1d_engine_mc.v",
+    "rtl\conv1d_engine_mc_pack4_lb.v",
+    "rtl\requantize_pipe.v",
+    "rtl\relu_vec.v",
+    "rtl\gap_engine_mc.v",
+    "rtl\fc_engine.v",
+    "rtl\fc_engine_bram.v",
+    "rtl\qhar_tiny_int8_top_mc.v",
+    "tb\verilog\tb_qhar_tiny_int8_top_mc.v"
+) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_cost_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc_cost.vvp") (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_cost_sim.log")

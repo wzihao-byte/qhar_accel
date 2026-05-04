@@ -2,7 +2,7 @@
 #
 # Usage:
 #   vivado -mode batch -source scripts/run_vivado_synth.tcl
-#   vivado -mode batch -source scripts/run_vivado_synth.tcl -tclargs TOP=qhar_tiny_int8_top_mc_synth PART=xc7a35tcpg236-1 CLOCK_PERIOD_NS=10.0
+#   vivado -mode batch -source scripts/run_vivado_synth.tcl -tclargs TOP=qhar_tiny_int8_top_mc_synth PART=xc7a35tcpg236-1 CLOCK_PERIOD_NS=10.0 PROFILE=COST
 #
 # This script is intentionally board-agnostic. Override PART/TOP/CLOCK_PERIOD_NS
 # with -tclargs or by setting Tcl variables before sourcing the script.
@@ -18,7 +18,7 @@ foreach arg $argv {
         set $key $value
     }
 }
-foreach key {PART TOP CLOCK_PERIOD_NS} {
+foreach key {PART TOP CLOCK_PERIOD_NS PROFILE} {
     if {[info exists env($key)] && $env($key) ne ""} {
         set $key $env($key)
     }
@@ -32,6 +32,25 @@ if {![info exists TOP]} {
 }
 if {![info exists CLOCK_PERIOD_NS]} {
     set CLOCK_PERIOD_NS "10.0"
+}
+if {![info exists PROFILE]} {
+    set PROFILE "PERF"
+}
+
+set verilog_defines [list]
+switch -- $PROFILE {
+    "PERF" {
+        lappend verilog_defines "QHAR_PROFILE_PERF=1"
+    }
+    "COST" {
+        lappend verilog_defines "QHAR_PROFILE_COST=1"
+    }
+    "COST_MIN" {
+        lappend verilog_defines "QHAR_PROFILE_COST_MIN=1"
+    }
+    default {
+        error "Unsupported PROFILE=$PROFILE. Expected PERF, COST, or COST_MIN."
+    }
 }
 
 set rtl_dir [file join $repo_root "rtl"]
@@ -62,10 +81,10 @@ set rtl_files [list \
     [file join $rtl_dir "qhar_tiny_int8_top_mc_impl.v"] \
 ]
 
-puts "Reading RTL from $rtl_dir"
+puts "Reading RTL from $rtl_dir with PROFILE=$PROFILE"
 set old_pwd [pwd]
 cd $rtl_dir
-read_verilog -sv {*}$rtl_files
+read_verilog -sv -define $verilog_defines {*}$rtl_files
 cd $old_pwd
 
 puts "Synthesizing top $TOP for part $PART"

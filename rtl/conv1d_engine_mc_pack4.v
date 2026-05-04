@@ -3,15 +3,15 @@
 
 // conv1d_engine_mc_pack4
 // ----------------------
-// Four-lane packed Conv1D engine for the next PAR_MAC=4 integration step.
+// Packed-lane Conv1D engine for the next PAR_MAC integration step.
 //
 // This engine consumes a tap-packed activation view instead of the original
 // channel-major activation tensor:
 //   act_pack:    t * TAP_GROUPS + tap_group
 //   weight_pack: out_ch * TAP_GROUPS + tap_group
 //
-// Each packed word contains four INT8 lanes. Lane L maps to scalar tap:
-//   tap_idx = tap_group * 4 + L
+// Each packed word contains LANES INT8 lanes. Lane L maps to scalar tap:
+//   tap_idx = tap_group * LANES + L
 //   in_ch   = tap_idx / K
 //   k       = tap_idx % K
 //

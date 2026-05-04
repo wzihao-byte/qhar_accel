@@ -84,7 +84,6 @@ module tb_qhar_tiny_int8_top_mc;
         .DATA_WIDTH(8),
         .ACC_WIDTH(32),
         .PAR_OUT(1),
-        .PAR_MAC(4),
         .CFG_ADDR_WIDTH(16)
     ) dut (
         .clk(clk),

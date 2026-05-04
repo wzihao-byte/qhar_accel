@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "cost_profile_pkg.vh"
 
 // qhar_tiny_int8_top_mc_impl
 // --------------------------
@@ -18,7 +19,7 @@ module qhar_tiny_int8_top_mc_impl #(
     parameter DATA_WIDTH     = 8,
     parameter ACC_WIDTH      = 32,
     parameter PAR_OUT        = 1,
-    parameter PAR_MAC        = 4,
+    parameter PAR_MAC        = `QHAR_DEFAULT_PAR_MAC,
     parameter CFG_ADDR_WIDTH = 16
 ) (
     input  wire clk,

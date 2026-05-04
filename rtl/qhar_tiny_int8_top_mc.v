@@ -1,5 +1,6 @@
 `timescale 1ns/1ps
 `include "fixed_point_pkg.vh"
+`include "cost_profile_pkg.vh"
 
 // qhar_tiny_int8_top_mc
 // ---------------------
@@ -30,7 +31,7 @@ module qhar_tiny_int8_top_mc #(
     parameter DATA_WIDTH     = `INT8_WIDTH,
     parameter ACC_WIDTH      = `INT32_WIDTH,
     parameter PAR_OUT        = 1,
-    parameter PAR_MAC        = 4,
+    parameter PAR_MAC        = `QHAR_DEFAULT_PAR_MAC,
     parameter CFG_ADDR_WIDTH = 16
 ) (
     input  wire                              clk,
@@ -218,6 +219,7 @@ module qhar_tiny_int8_top_mc #(
         .SCALAR_DEPTH(CONV1_W_DEPTH),
         .SCALAR_ADDR_W(CONV1_W_AW),
         .GROUP_SIZE(CONV1_TOTAL_TAPS),
+        .PACK_LANES(PAR_MAC),
         .PACK_DEPTH(CONV1_W_PACK_DEPTH),
         .PACK_ADDR_W(CONV1_W_PACK_AW),
         .STYLE("block")

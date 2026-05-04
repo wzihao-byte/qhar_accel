@@ -71,6 +71,26 @@ the actual PAR_MAC=4 -> 2 serialization (B2) are deferred to follow-up
 commits, where the bit-exact regression suite will be re-run for each profile.
 This keeps B1 risk-free while giving B2/B3/B4 a stable handle to point at.
 
+## B2 integration status
+
+The B2 branch consumes the B1 macros in the multi-cycle top path:
+
+- `qhar_tiny_int8_top_mc`, `qhar_tiny_int8_top_mc_synth`, and
+  `qhar_tiny_int8_top_mc_impl` now default `PAR_MAC` to
+  `` `QHAR_DEFAULT_PAR_MAC ``.
+- `mac4_int8` keeps its historical name but supports a parameterized lane
+  count.
+- `bram_sp_pack4_i8` keeps scalar cfg-loading addresses stable while packing
+  `PACK_LANES` INT8 values per compute read.
+- `scripts\run_iverilog.ps1` runs both the default PERF top regression and a
+  `QHAR_PROFILE_COST` regression, so the same golden vectors check
+  `PAR_MAC=4` and `PAR_MAC=2`.
+
+The actual architecture remains the same line/window-buffer Conv1 schedule.
+B2 serializes the packed Conv1 inner loop by reducing the lane count; it does
+not yet change accumulator width, ping-pong activation buffering, or weight
+streaming.
+
 ## Relationship to the cost-down plan
 
 This file is the first concrete deliverable of Track B / B1 in

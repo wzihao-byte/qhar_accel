@@ -1,5 +1,9 @@
 `timescale 1ns/1ps
 
+`ifndef QHAR_TB_CONV1_PACK_LANES
+`define QHAR_TB_CONV1_PACK_LANES 4
+`endif
+
 module tb_conv1d_engine_mc_pack4_lb;
 
     localparam C_IN = 2;
@@ -7,7 +11,7 @@ module tb_conv1d_engine_mc_pack4_lb;
     localparam T_LEN = 4;
     localparam K = 3;
     localparam PAD = 1;
-    localparam LANES = 4;
+    localparam LANES = `QHAR_TB_CONV1_PACK_LANES;
     localparam TOTAL_TAPS = C_IN * K;
     localparam TAP_GROUPS = (TOTAL_TAPS + LANES - 1) / LANES;
 
@@ -32,7 +36,7 @@ module tb_conv1d_engine_mc_pack4_lb;
     wire [ACT_AW-1:0]      act_rd_addr;
     wire signed [7:0]      act_rd_data;
     wire [W_PACK_AW-1:0]   weight_pack_rd_addr;
-    wire [31:0]            weight_pack_rd_data;
+    wire [LANES*8-1:0]     weight_pack_rd_data;
     wire [B_ADDR_W-1:0]    bias_rd_addr;
     wire signed [31:0]     bias_rd_data;
     wire                   out_wr_en;
@@ -79,6 +83,7 @@ module tb_conv1d_engine_mc_pack4_lb;
         .SCALAR_DEPTH(W_DEPTH),
         .SCALAR_ADDR_W(W_AW),
         .GROUP_SIZE(TOTAL_TAPS),
+        .PACK_LANES(LANES),
         .PACK_DEPTH(W_PACK_DEPTH),
         .PACK_ADDR_W(W_PACK_AW),
         .STYLE("distributed")

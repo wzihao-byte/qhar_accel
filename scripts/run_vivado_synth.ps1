@@ -2,6 +2,8 @@ param(
     [string]$Part = "",
     [string]$Top = "qhar_tiny_int8_top_mc_synth",
     [double]$ClockPeriodNs = 10.0,
+    [ValidateSet("PERF", "COST", "COST_MIN")]
+    [string]$Profile = "PERF",
     [switch]$SkipParse
 )
 
@@ -55,11 +57,13 @@ if ($Part -ne "") {
 }
 $ExtraArgs += "TOP=$Top"
 $ExtraArgs += "CLOCK_PERIOD_NS=$ClockPeriodNs"
+$ExtraArgs += "PROFILE=$Profile"
 
 Write-Host "[run_vivado_synth] Running: vivado -mode batch -source $TclPath -tclargs $($ExtraArgs -join ' ')"
 $ArgsList = @("-mode", "batch", "-source", $TclPath, "-tclargs") + $ExtraArgs
 $env:TOP = $Top
 $env:CLOCK_PERIOD_NS = "$ClockPeriodNs"
+$env:PROFILE = $Profile
 if ($Part -ne "") {
     $env:PART = $Part
 }
