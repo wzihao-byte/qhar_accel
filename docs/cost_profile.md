@@ -1,0 +1,86 @@
+# Cost-Down Profile (`cost_profile_pkg.vh`)
+
+This document covers the compile-time selection mechanism that lets the
+qhar_accel RTL switch between performance and cost-down operating points
+without forking the source tree.
+
+## Profiles
+
+| Profile | Macro | PAR_MAC | Conv1 pack | Fmax target | Latency budget | Intended target |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| PERF (default) | `QHAR_PROFILE_PERF` | 4 | 4 | 100 MHz | 10 ms | Artix-7 35T baseline |
+| COST | `QHAR_PROFILE_COST` | 2 | 2 | 80 MHz | 40 ms | Spartan-7 25 cost-down |
+| COST_MIN | `QHAR_PROFILE_COST_MIN` | 1 | 1 | 60 MHz | 100 ms | Reserved for future low-end fits |
+
+If no profile macro is set, `cost_profile_pkg.vh` falls back to `PERF`. All
+existing regressions therefore remain bit-exact when nothing on the build
+command line changes.
+
+## Macros emitted by the package
+
+After `cost_profile_pkg.vh` resolves a profile, downstream RTL can read:
+
+```verilog
+`QHAR_PROFILE_NAME       // string,  e.g. "COST"
+`QHAR_PROFILE_ID         // integer, 0=PERF, 1=COST, 2=COST_MIN
+`QHAR_DEFAULT_PAR_MAC    // integer, 1, 2, or 4
+`QHAR_DEFAULT_CONV1_PACK // integer, currently coupled with PAR_MAC
+`QHAR_DEFAULT_FMAX_MHZ   // integer, target Fmax in MHz
+`QHAR_LATENCY_BUDGET_NS  // integer, latency budget in nanoseconds
+```
+
+## Selecting a profile
+
+### Icarus Verilog
+
+```powershell
+iverilog -g2012 -I rtl `
+    +define+QHAR_PROFILE_COST `
+    -o build\tb.vvp `
+    tb\verilog\tb_cost_profile_pkg.v
+vvp build\tb.vvp
+```
+
+### Vivado
+
+```tcl
+set_property verilog_define [list QHAR_PROFILE_COST=1] [current_fileset]
+```
+
+For cost-down P&R experiments, generate two project variants from the same
+sources by toggling this property between runs.
+
+## Smoke test
+
+`scripts\run_cost_profile_check.ps1` compiles and runs
+`tb\verilog\tb_cost_profile_pkg.v` four times (no define, `PERF`, `COST`,
+`COST_MIN`) and asserts the expected `PROFILE_NAME` and `PAR_MAC` values
+for each. The script fails hard on any mismatch so it can be wired into the
+existing `run_iverilog.ps1`-style CI when convenient.
+
+## Scope and non-goals for B1
+
+B1 only introduces the package, the smoke test, and this documentation. No
+existing RTL module is rewritten yet:
+
+- `qhar_tiny_int8_top_mc.v` keeps its current `parameter PAR_MAC = 4` default.
+- `conv1d_engine_mc_pack4_lb` and `mac4_int8` are unchanged.
+
+Wiring the top-level parameter defaults onto `` `QHAR_DEFAULT_PAR_MAC `` and
+the actual PAR_MAC=4 -> 2 serialization (B2) are deferred to follow-up
+commits, where the bit-exact regression suite will be re-run for each profile.
+This keeps B1 risk-free while giving B2/B3/B4 a stable handle to point at.
+
+## Relationship to the cost-down plan
+
+This file is the first concrete deliverable of Track B / B1 in
+`cost_down_rtl_profile_plan.md`. The downstream B2-B6 steps each consume one
+or more of the macros above:
+
+| Plan step | Macros consumed |
+| --- | --- |
+| B2 PAR_MAC 4 -> 2 serialization | `QHAR_DEFAULT_PAR_MAC`, `QHAR_DEFAULT_CONV1_PACK` |
+| B3 Per-layer accumulator bitwidth | (separate per-layer table file, not in this package) |
+| B4 Activation buffer ping-pong | none directly |
+| B5 Weight streaming | none directly |
+| B6 LUTRAM/SRL right-sizing | `QHAR_PROFILE_ID` may gate vendor-specific attributes |
