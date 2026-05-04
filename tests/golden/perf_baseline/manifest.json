@@ -1,0 +1,174 @@
+{
+  "baseline_commit": "3e0a1e0242d66ca8b9f9b0b1804b4a4369fc1893",
+  "baseline_tag": "v_perf_baseline",
+  "file_hashes_sha256": {
+    "labels.csv": "308d508a0cd7fa7a72d2947c6ded84b7aeae295b8f2c044bcea24392764c40c6",
+    "tensors/class_out_expected.hex": "b48d57a6ef526ef8dfd344ebd6b6a125a26dab8bc75a15d73e90271589d087c2",
+    "tensors/conv1_acc_int32_expected.hex": "abb1d1b873714b8ed06846973a4dcbb6b72d4ccb3b61ac853e7c1d44e1e6af41",
+    "tensors/conv1_relu_int8_expected.hex": "a861c765523338d4745855708805ebd5525f25905af0f33a89695ad438ed913c",
+    "tensors/conv1_requant_int8_expected.hex": "05ec0201d49a3aeddbe9f31d8986a4f0c4f3b8b001d9a19439a60c8d54c979fb",
+    "tensors/conv2_acc_int32_expected.hex": "9b2fef9de93b8c003806465cd80f7fce28a1bd1dfe6c6b6ae285317532bbd260",
+    "tensors/conv2_relu_int8_expected.hex": "9740947ecb17c2bd6bcf91cafeecacdf1680a6c13f73efbb07bba697d01827fd",
+    "tensors/conv2_requant_int8_expected.hex": "cc5b3d0f295876d6e2b3812a579046a5748beb2b41cd6ceb7bb7537fe071db0d",
+    "tensors/fc_acc_int32_expected.hex": "f6d3a853bf08062c7cb72a32e99056675db1bec54ea74d38beeb6a0180c9cf20",
+    "tensors/gap_int8_expected.hex": "2f464e73da5ac25442a7706e12aec11e9ad12cbf93e4c4fdc3a9995847e3ba6f",
+    "tensors/gap_sum_int32_expected.hex": "61bd43c8ed0c0ea15f952601fe463d687e4903505af4471df735870e6636cfa1",
+    "tensors/input_int8_samples.hex": "f029b672fe0398259ad5f9f9abaebd18649cd061d82a121092cab15f906c4172",
+    "tensors/logits_expected.hex": "f6d3a853bf08062c7cb72a32e99056675db1bec54ea74d38beeb6a0180c9cf20",
+    "weights/conv1_bias_int32.hex": "62274a8bf1885ba6ac1f54aba01076cec4b185297f91af8661dab3aae7fb94de",
+    "weights/conv1_weight_int8.hex": "8fffa8d7aca0d879ccaba7fae6c702d220e396bb10d7b265c842fdb554a77a98",
+    "weights/conv2_bias_int32.hex": "44f7d0e41a71e00d21f5e5abb39da4d5bc67762048230de9e4819d7a5f85765d",
+    "weights/conv2_weight_int8.hex": "893d0151d000760d6f87ca50cee1ff904079362467b22efbf9dbcf476238cd85",
+    "weights/fc_bias_int32.hex": "109263c6a8148fc94eba4ada4f8efe6441cf678a5e5e5a08fab44916a09a846e",
+    "weights/fc_weight_int8.hex": "a7b737985f6290272e7f9e9a1ea0c9e6d305c74d6a69bf88a93c1991360d8017",
+    "weights/requant_params.hex": "b4af0903945c01e871ccae41647d47b2f3d325c3d5cc180cf93aff54293d0727"
+  },
+  "files": {
+    "class_out": "tensors/class_out_expected.hex",
+    "conv1_acc": "tensors/conv1_acc_int32_expected.hex",
+    "conv1_bias": "weights/conv1_bias_int32.hex",
+    "conv1_relu": "tensors/conv1_relu_int8_expected.hex",
+    "conv1_requant": "tensors/conv1_requant_int8_expected.hex",
+    "conv1_weight": "weights/conv1_weight_int8.hex",
+    "conv2_acc": "tensors/conv2_acc_int32_expected.hex",
+    "conv2_bias": "weights/conv2_bias_int32.hex",
+    "conv2_relu": "tensors/conv2_relu_int8_expected.hex",
+    "conv2_requant": "tensors/conv2_requant_int8_expected.hex",
+    "conv2_weight": "weights/conv2_weight_int8.hex",
+    "fc_acc": "tensors/fc_acc_int32_expected.hex",
+    "fc_bias": "weights/fc_bias_int32.hex",
+    "fc_weight": "weights/fc_weight_int8.hex",
+    "gap_int8": "tensors/gap_int8_expected.hex",
+    "gap_sum": "tensors/gap_sum_int32_expected.hex",
+    "input": "tensors/input_int8_samples.hex",
+    "labels": "labels.csv",
+    "logits": "tensors/logits_expected.hex",
+    "requant_params": "weights/requant_params.hex"
+  },
+  "flatten_order": {
+    "activation_[N,C,T]": "for n in range(N): for c in range(C): for t in range(T): write x[n,c,t]",
+    "aggregate": "sample-major; each sample is flattened in tensor-local order",
+    "conv_weight_[O,I,K]": "for o in range(O): for i in range(I): for k in range(K): write w[o,i,k]",
+    "fc_weight_[O,I]": "for o in range(O): for i in range(I): write w[o,i]",
+    "matrix_[N,C]": "for n in range(N): for c in range(C): write x[n,c]",
+    "vector_[N]": "for n in range(N): write x[n]"
+  },
+  "format_version": 1,
+  "integer_text_format": "one signed decimal integer per line",
+  "mode": "perf_baseline_golden",
+  "num_samples": 200,
+  "profile": {
+    "acc_widths": {
+      "conv1": 32,
+      "conv2": 32,
+      "fc": 32,
+      "gap": 32
+    },
+    "conv1_pack": 4,
+    "name": "PERF",
+    "par_mac": 4
+  },
+  "requantization": {
+    "conv1": {
+      "M": 1024,
+      "S": 13
+    },
+    "conv2": {
+      "M": 1024,
+      "S": 13
+    },
+    "fc": {
+      "M": 1,
+      "S": 0,
+      "applied": false
+    },
+    "gap": {
+      "policy": "saturate_int8(sum(conv2_relu_int8) / T_IN)",
+      "requant_params_retained_for_cfg_compatibility": {
+        "M": 1024,
+        "S": 13
+      }
+    },
+    "policy": "saturate_int8((acc_int32 * M) >>> S)"
+  },
+  "seed": 20260504,
+  "shapes": {
+    "class_out_expected": [
+      200
+    ],
+    "conv1_acc_int32_expected": [
+      200,
+      4,
+      16
+    ],
+    "conv1_bias_int32": [
+      4
+    ],
+    "conv1_relu_int8_expected": [
+      200,
+      4,
+      16
+    ],
+    "conv1_requant_int8_expected": [
+      200,
+      4,
+      16
+    ],
+    "conv1_weight_int8": [
+      4,
+      2,
+      3
+    ],
+    "conv2_acc_int32_expected": [
+      200,
+      5,
+      16
+    ],
+    "conv2_bias_int32": [
+      5
+    ],
+    "conv2_relu_int8_expected": [
+      200,
+      5,
+      16
+    ],
+    "conv2_requant_int8_expected": [
+      200,
+      5,
+      16
+    ],
+    "conv2_weight_int8": [
+      5,
+      4,
+      3
+    ],
+    "fc_acc_int32_expected": [
+      200,
+      3
+    ],
+    "fc_bias_int32": [
+      3
+    ],
+    "fc_weight_int8": [
+      3,
+      5
+    ],
+    "gap_int8_expected": [
+      200,
+      5
+    ],
+    "gap_sum_int32_expected": [
+      200,
+      5
+    ],
+    "input_int8_samples": [
+      200,
+      2,
+      16
+    ],
+    "logits_expected": [
+      200,
+      3
+    ]
+  }
+}

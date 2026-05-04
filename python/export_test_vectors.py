@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -54,11 +55,24 @@ def parse_args() -> argparse.Namespace:
             "expected intermediate INT8 tensors."
         ),
     )
+    parser.add_argument(
+        "--baseline_golden",
+        action="store_true",
+        help=(
+            "Export the PERF baseline golden-vector corpus required by Track B/B0: "
+            "at least 200 INT8 inputs, layer-boundary intermediates, logits, and "
+            "classification outputs. This mode is deterministic and does not need "
+            "a checkpoint."
+        ),
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    if args.baseline_golden:
+        export_baseline_golden(resolve_project_path(args.out_dir), int(args.num_samples))
+        return
     if args.tiny_int8_top:
         export_tiny_int8_top(resolve_project_path(args.out_dir))
         return
@@ -442,6 +456,237 @@ def export_tiny_int8_top(out_dir: Path) -> None:
     print(f"Exported tiny INT8 top vectors to {out_dir}")
 
 
+def export_baseline_golden(out_dir: Path, num_samples: int) -> None:
+    """Export the B0 PERF baseline golden corpus.
+
+    This corpus mirrors the qhar_tiny_int8_top_mc PERF regression shape and
+    arithmetic policy so it can run without training checkpoints or Vivado.
+    Tensors are flattened sample-major, then in the same local order used by
+    the Verilog testbenches.
+    """
+
+    if num_samples < 200:
+        raise ValueError("--baseline_golden requires --num_samples >= 200.")
+
+    out_dir = ensure_dir(out_dir)
+    weights_dir = ensure_dir(out_dir / "weights")
+    tensors_dir = ensure_dir(out_dir / "tensors")
+
+    seed = 20260504
+    rng = np.random.default_rng(seed)
+
+    c_in = 2
+    t_in = 16
+    c1 = 4
+    k1 = 3
+    c2 = 5
+    k2 = 3
+    num_classes = 3
+
+    conv1_m, conv1_s = 1024, 13
+    conv2_m, conv2_s = 1024, 13
+    gap_m, gap_s = 1024, 13
+    fc_m, fc_s = 1, 0
+
+    input_int8 = rng.integers(
+        -32, 33, size=(num_samples, c_in, t_in), dtype=np.int16
+    ).astype(np.int8)
+    conv1_w_int8 = rng.integers(
+        -4, 5, size=(c1, c_in, k1), dtype=np.int16
+    ).astype(np.int8)
+    conv1_b_int32 = rng.integers(-64, 65, size=(c1,), dtype=np.int32)
+    conv2_w_int8 = rng.integers(
+        -4, 5, size=(c2, c1, k2), dtype=np.int16
+    ).astype(np.int8)
+    conv2_b_int32 = rng.integers(-64, 65, size=(c2,), dtype=np.int32)
+    fc_w_int8 = rng.integers(
+        -4, 5, size=(num_classes, c2), dtype=np.int16
+    ).astype(np.int8)
+    fc_b_int32 = rng.integers(-128, 129, size=(num_classes,), dtype=np.int32)
+
+    conv1_acc = _conv1d_same_int64(input_int8, conv1_w_int8, conv1_b_int32)
+    conv1_requant = _requantize_int8(conv1_acc, conv1_m, conv1_s)
+    conv1_relu = np.maximum(conv1_requant, 0).astype(np.int8)
+
+    conv2_acc = _conv1d_same_int64(conv1_relu, conv2_w_int8, conv2_b_int32)
+    conv2_requant = _requantize_int8(conv2_acc, conv2_m, conv2_s)
+    conv2_relu = np.maximum(conv2_requant, 0).astype(np.int8)
+
+    gap_sum = conv2_relu.astype(np.int64).sum(axis=2)
+    gap_avg = (gap_sum // t_in).astype(np.int64)
+    gap_int8 = _saturate_int8(gap_avg)
+
+    fc_acc = (
+        np.einsum(
+            "oc,nc->no",
+            fc_w_int8.astype(np.int64),
+            gap_int8.astype(np.int64),
+        )
+        + fc_b_int32.astype(np.int64)
+    )
+    logits_int32 = np.clip(
+        fc_acc, np.iinfo(np.int32).min, np.iinfo(np.int32).max
+    ).astype(np.int32)
+    class_out = np.argmax(logits_int32, axis=1).astype(np.int32)
+
+    output_files: dict[str, Path] = {}
+
+    def write_named(name: str, path: Path, values: np.ndarray) -> None:
+        write_signed_decimal_lines(path, values.reshape(-1))
+        output_files[name] = path
+
+    write_named("conv1_weight", weights_dir / "conv1_weight_int8.hex", conv1_w_int8)
+    write_named("conv1_bias", weights_dir / "conv1_bias_int32.hex", conv1_b_int32)
+    write_named("conv2_weight", weights_dir / "conv2_weight_int8.hex", conv2_w_int8)
+    write_named("conv2_bias", weights_dir / "conv2_bias_int32.hex", conv2_b_int32)
+    write_named("fc_weight", weights_dir / "fc_weight_int8.hex", fc_w_int8)
+    write_named("fc_bias", weights_dir / "fc_bias_int32.hex", fc_b_int32)
+    write_named(
+        "requant_params",
+        weights_dir / "requant_params.hex",
+        np.array(
+            [
+                conv1_m, conv1_s,
+                conv2_m, conv2_s,
+                gap_m, gap_s,
+                fc_m, fc_s,
+            ],
+            dtype=np.int64,
+        ),
+    )
+
+    write_named("input", tensors_dir / "input_int8_samples.hex", input_int8)
+    write_named("conv1_acc", tensors_dir / "conv1_acc_int32_expected.hex", conv1_acc)
+    write_named("conv1_requant", tensors_dir / "conv1_requant_int8_expected.hex", conv1_requant)
+    write_named("conv1_relu", tensors_dir / "conv1_relu_int8_expected.hex", conv1_relu)
+    write_named("conv2_acc", tensors_dir / "conv2_acc_int32_expected.hex", conv2_acc)
+    write_named("conv2_requant", tensors_dir / "conv2_requant_int8_expected.hex", conv2_requant)
+    write_named("conv2_relu", tensors_dir / "conv2_relu_int8_expected.hex", conv2_relu)
+    write_named("gap_sum", tensors_dir / "gap_sum_int32_expected.hex", gap_sum)
+    write_named("gap_int8", tensors_dir / "gap_int8_expected.hex", gap_int8)
+    write_named("fc_acc", tensors_dir / "fc_acc_int32_expected.hex", fc_acc)
+    write_named("logits", tensors_dir / "logits_expected.hex", logits_int32)
+    write_named("class_out", tensors_dir / "class_out_expected.hex", class_out)
+
+    label_rows = [
+        {
+            "sample_index": sample_idx,
+            "class_out": int(class_out[sample_idx]),
+            "logit0": int(logits_int32[sample_idx, 0]),
+            "logit1": int(logits_int32[sample_idx, 1]),
+            "logit2": int(logits_int32[sample_idx, 2]),
+        }
+        for sample_idx in range(num_samples)
+    ]
+    labels_path = out_dir / "labels.csv"
+    write_csv_rows(
+        labels_path,
+        ["sample_index", "class_out", "logit0", "logit1", "logit2"],
+        label_rows,
+    )
+    output_files["labels"] = labels_path
+
+    relative_files = {
+        name: path.relative_to(out_dir).as_posix()
+        for name, path in sorted(output_files.items())
+    }
+    file_hashes = {
+        relative_path: sha256_file(out_dir / relative_path)
+        for relative_path in sorted(relative_files.values())
+    }
+
+    save_json(
+        {
+            "format_version": 1,
+            "mode": "perf_baseline_golden",
+            "baseline_tag": "v_perf_baseline",
+            "baseline_commit": "3e0a1e0242d66ca8b9f9b0b1804b4a4369fc1893",
+            "seed": seed,
+            "num_samples": num_samples,
+            "profile": {
+                "name": "PERF",
+                "par_mac": 4,
+                "conv1_pack": 4,
+                "acc_widths": {
+                    "conv1": 32,
+                    "conv2": 32,
+                    "fc": 32,
+                    "gap": 32,
+                },
+            },
+            "integer_text_format": "one signed decimal integer per line",
+            "flatten_order": {
+                "aggregate": "sample-major; each sample is flattened in tensor-local order",
+                "activation_[N,C,T]": "for n in range(N): for c in range(C): for t in range(T): write x[n,c,t]",
+                "conv_weight_[O,I,K]": "for o in range(O): for i in range(I): for k in range(K): write w[o,i,k]",
+                "fc_weight_[O,I]": "for o in range(O): for i in range(I): write w[o,i]",
+                "matrix_[N,C]": "for n in range(N): for c in range(C): write x[n,c]",
+                "vector_[N]": "for n in range(N): write x[n]",
+            },
+            "shapes": {
+                "input_int8_samples": [num_samples, c_in, t_in],
+                "conv1_weight_int8": [c1, c_in, k1],
+                "conv1_bias_int32": [c1],
+                "conv1_acc_int32_expected": [num_samples, c1, t_in],
+                "conv1_requant_int8_expected": [num_samples, c1, t_in],
+                "conv1_relu_int8_expected": [num_samples, c1, t_in],
+                "conv2_weight_int8": [c2, c1, k2],
+                "conv2_bias_int32": [c2],
+                "conv2_acc_int32_expected": [num_samples, c2, t_in],
+                "conv2_requant_int8_expected": [num_samples, c2, t_in],
+                "conv2_relu_int8_expected": [num_samples, c2, t_in],
+                "gap_sum_int32_expected": [num_samples, c2],
+                "gap_int8_expected": [num_samples, c2],
+                "fc_weight_int8": [num_classes, c2],
+                "fc_bias_int32": [num_classes],
+                "fc_acc_int32_expected": [num_samples, num_classes],
+                "logits_expected": [num_samples, num_classes],
+                "class_out_expected": [num_samples],
+            },
+            "requantization": {
+                "policy": "saturate_int8((acc_int32 * M) >>> S)",
+                "conv1": {"M": conv1_m, "S": conv1_s},
+                "conv2": {"M": conv2_m, "S": conv2_s},
+                "gap": {
+                    "policy": "saturate_int8(sum(conv2_relu_int8) / T_IN)",
+                    "requant_params_retained_for_cfg_compatibility": {"M": gap_m, "S": gap_s},
+                },
+                "fc": {"M": fc_m, "S": fc_s, "applied": False},
+            },
+            "files": relative_files,
+            "file_hashes_sha256": file_hashes,
+        },
+        out_dir / "manifest.json",
+    )
+    print(f"Exported {num_samples} PERF baseline golden samples to {out_dir}")
+
+
+def _conv1d_same_int64(
+    input_int8: np.ndarray,
+    weight_int8: np.ndarray,
+    bias_int32: np.ndarray,
+) -> np.ndarray:
+    num_samples, c_in, t_in = input_int8.shape
+    c_out, weight_c_in, kernel_size = weight_int8.shape
+    if weight_c_in != c_in:
+        raise ValueError("weight input-channel dimension does not match input.")
+    pad = kernel_size // 2
+    acc = np.zeros((num_samples, c_out, t_in), dtype=np.int64)
+    for sample_idx in range(num_samples):
+        for out_ch in range(c_out):
+            for t_idx in range(t_in):
+                value = int(bias_int32[out_ch])
+                for in_ch in range(c_in):
+                    for k_idx in range(kernel_size):
+                        in_t = t_idx + k_idx - pad
+                        if 0 <= in_t < t_in:
+                            value += int(input_int8[sample_idx, in_ch, in_t]) * int(
+                                weight_int8[out_ch, in_ch, k_idx]
+                            )
+                acc[sample_idx, out_ch, t_idx] = value
+    return acc
+
+
 def _requantize_int8(acc: np.ndarray, multiplier: int, shift: int) -> np.ndarray:
     """Saturated arithmetic-right-shift requantization, identical to RTL."""
 
@@ -454,6 +699,10 @@ def _requantize_int8(acc: np.ndarray, multiplier: int, shift: int) -> np.ndarray
     else:
         shifted = scaled
     return np.clip(shifted, -128, 127).astype(np.int8)
+
+
+def _saturate_int8(values: np.ndarray) -> np.ndarray:
+    return np.clip(values, -128, 127).astype(np.int8)
 
 
 def build_manifest(
@@ -528,6 +777,14 @@ def save_json(data: dict[str, Any], path: str | Path) -> None:
     with path.open("w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=2, sort_keys=True)
         f.write("\n")
+
+
+def sha256_file(path: str | Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def write_csv_rows(path: str | Path, fieldnames: list[str], rows: list[dict[str, Any]]) -> None:

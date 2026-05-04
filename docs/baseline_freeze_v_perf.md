@@ -74,6 +74,30 @@ These files are regenerated deterministically by:
 python -m python.export_test_vectors --tiny_int8_top --out_dir tb/vectors/tiny_int8_top
 ```
 
+The B0 baseline corpus required by the cost-down plan lives at:
+
+```text
+tests/golden/perf_baseline/
+    manifest.json
+    labels.csv
+    weights/
+    tensors/
+```
+
+It contains 200 deterministic INT8 input samples, shared model weights,
+layer-boundary intermediate tensors, logits, and final class outputs for the
+same PERF regression shape. Regenerate it with:
+
+```powershell
+python -m python.export_test_vectors --baseline_golden --out_dir tests/golden/perf_baseline --num_samples 200
+```
+
+Validate the checked-in corpus and line counts with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_baseline_golden_check.ps1
+```
+
 ## What "bit-exact" means in this freeze
 
 A Track B change is bit-exact if, against the same input vectors:

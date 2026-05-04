@@ -41,6 +41,7 @@ function Invoke-Sim {
 
 Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_rtl_demo", "--out_dir", "tb/vectors") (Join-Path $LogDir "export_tiny_vectors.log")
 Invoke-Logged "python" @("-m", "python.export_test_vectors", "--tiny_int8_top", "--out_dir", "tb/vectors/tiny_int8_top") (Join-Path $LogDir "export_tiny_int8_top_vectors.log")
+Invoke-Logged "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts\run_baseline_golden_check.ps1") (Join-Path $LogDir "baseline_golden_check.log")
 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_mac_unit.vvp"), "rtl\mac_unit.v", "tb\verilog\tb_mac_unit.v") (Join-Path $LogDir "tb_mac_unit_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_mac_unit.vvp") (Join-Path $LogDir "tb_mac_unit_sim.log")
@@ -110,6 +111,24 @@ Invoke-Logged $Iverilog @(
     "tb\verilog\tb_qhar_tiny_int8_top_mc.v"
 ) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc.vvp") (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_sim.log")
+
+Invoke-Logged $Iverilog @(
+    "-g2012", "-I", "rtl", "-DQHAR_PROFILE_PERF",
+    "-o", (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc_golden.vvp"),
+    "rtl\bram_sp.v",
+    "rtl\bram_sp_pack4_i8.v",
+    "rtl\mac4_int8.v",
+    "rtl\conv1d_engine_mc.v",
+    "rtl\conv1d_engine_mc_pack4_lb.v",
+    "rtl\requantize_pipe.v",
+    "rtl\relu_vec.v",
+    "rtl\gap_engine_mc.v",
+    "rtl\fc_engine.v",
+    "rtl\fc_engine_bram.v",
+    "rtl\qhar_tiny_int8_top_mc.v",
+    "tb\verilog\tb_qhar_tiny_int8_top_mc_golden.v"
+) (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_golden_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_tiny_int8_top_mc_golden.vvp") (Join-Path $LogDir "tb_qhar_tiny_int8_top_mc_golden_sim.log")
 
 Invoke-Logged $Iverilog @(
     "-g2012", "-I", "rtl", "-DQHAR_PROFILE_COST",
