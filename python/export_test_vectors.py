@@ -10,12 +10,29 @@ from typing import Any
 import numpy as np
 
 
-VECTOR_EXPORTS = {
+TINY_CSI_VECTOR_EXPORTS = {
     "input_int8": "input_int8_sample_{idx}.hex",
     "conv1_post_relu_int8": "golden_conv1_int8_sample_{idx}.hex",
     "conv2_post_relu_int8": "golden_conv2_int8_sample_{idx}.hex",
     "gap_int8": "golden_gap_int8_sample_{idx}.hex",
     "logits_int8": "golden_logits_int8_sample_{idx}.hex",
+}
+
+HW_TCN_CSI_VECTOR_EXPORTS = {
+    "input_int8": "input_int8_sample_{idx}.hex",
+    "stem_int8": "stem_int8_sample_{idx}.hex",
+    "block1_dw_int8": "block1_dw_int8_sample_{idx}.hex",
+    "block1_pw_int8": "block1_pw_int8_sample_{idx}.hex",
+    "block1_residual_int8": "block1_residual_int8_sample_{idx}.hex",
+    "block1_relu_int8": "block1_relu_int8_sample_{idx}.hex",
+    "block2_dw_int8": "block2_dw_int8_sample_{idx}.hex",
+    "block2_pw_int8": "block2_pw_int8_sample_{idx}.hex",
+    "block2_relu_int8": "block2_relu_int8_sample_{idx}.hex",
+    "block3_dw_int8": "block3_dw_int8_sample_{idx}.hex",
+    "block3_pw_int8": "block3_pw_int8_sample_{idx}.hex",
+    "block3_relu_int8": "block3_relu_int8_sample_{idx}.hex",
+    "gap_int8": "gap_int8_sample_{idx}.hex",
+    "logits_int8": "logits_int8_sample_{idx}.hex",
 }
 
 
@@ -86,13 +103,18 @@ def main() -> None:
     import torch
 
     from .datasets import get_dataloaders
-    from .golden_int8 import Int8TinyCSIGolden
+    from .golden_int8 import build_int8_golden
     from .utils import load_yaml, seed_everything
 
     config_path = resolve_project_path(args.config)
     config = load_yaml(config_path)
-    if bool(config.get("model", {}).get("use_depthwise", False)):
-        raise ValueError("export_test_vectors.py v1 only supports model.use_depthwise: false.")
+    model_name = model_name_from_config(config)
+    if model_name == "tiny_csi_cnn" and bool(config.get("model", {}).get("use_depthwise", False)):
+        raise ValueError("export_test_vectors.py supports non-depthwise TinyCSIConvNet and HWTcnCSI.")
+    if model_name not in {"tiny_csi_cnn", "hw_tcn_csi"}:
+        raise ValueError(
+            f"export_test_vectors.py supports model.name 'tiny_csi_cnn' or 'hw_tcn_csi', got '{model_name}'."
+        )
     if int(args.num_samples) <= 0:
         raise ValueError("--num_samples must be positive.")
 
@@ -118,7 +140,15 @@ def main() -> None:
             "Run training first so vector metadata points at a real checkpoint."
         )
 
-    golden = Int8TinyCSIGolden(quant_dir)
+    quant_params = load_json(quant_dir / "quant_params.json")
+    requant_mode = "hardware" if model_name == "hw_tcn_csi" else "float"
+    golden = build_int8_golden(config, quant_dir, requant_mode=requant_mode)
+    vector_exports = vector_exports_for_config(config)
+    model_array_files = export_quant_text_files(
+        quant_dir=quant_dir,
+        out_dir=out_dir,
+        quant_params=quant_params,
+    )
     labels_rows: list[dict[str, Any]] = []
     samples: list[dict[str, Any]] = []
 
@@ -130,7 +160,7 @@ def main() -> None:
         label = int(y.item())
 
         file_records: dict[str, str] = {}
-        for tensor_name, pattern in VECTOR_EXPORTS.items():
+        for tensor_name, pattern in vector_exports.items():
             filename = pattern.format(idx=sample_idx)
             values = result[tensor_name][0].detach().cpu().numpy()
             write_signed_decimal_lines(out_dir / filename, values.reshape(-1))
@@ -166,7 +196,10 @@ def main() -> None:
             out_dir=out_dir,
             config=config,
             samples=samples,
-            quant_params=load_json(quant_dir / "quant_params.json"),
+            quant_params=quant_params,
+            vector_exports=vector_exports,
+            model_array_files=model_array_files,
+            requant_mode=requant_mode,
         ),
         out_dir / "manifest.json",
     )
@@ -713,11 +746,18 @@ def build_manifest(
     config: dict[str, Any],
     samples: list[dict[str, Any]],
     quant_params: dict[str, Any],
+    vector_exports: dict[str, str],
+    model_array_files: dict[str, dict[str, str]],
+    requant_mode: str,
 ) -> dict[str, Any]:
     dataset_cfg = config.get("dataset", {})
+    model_name = model_name_from_config(config)
     return {
         "format_version": 1,
-        "description": "RTL test vectors for non-depthwise TinyCSIConvNet INT8 golden model.",
+        "description": f"RTL test vectors for {model_display_name(model_name)} INT8 golden model.",
+        "model_name": model_name,
+        "model": model_display_name(model_name),
+        "requant_mode": requant_mode,
         "paths": {
             "config": str(config_path),
             "checkpoint": str(checkpoint_path),
@@ -734,19 +774,102 @@ def build_manifest(
         "integer_text_format": "one signed decimal integer per line",
         "flatten_order": {
             "activation_[C,T]": "for c in range(C): for t in range(T): write x[c,t]",
+            "weight_[O,I,K]": "for o in range(O): for i in range(I): for k in range(K): write w[o,i,k]",
+            "weight_[O,I]": "for o in range(O): for i in range(I): write w[o,i]",
             "vector_[N]": "for n in range(N): write x[n]",
         },
-        "tensor_shapes": {
-            "input_int8": [int(dataset_cfg.get("channels", 90)), int(dataset_cfg.get("time_steps", 250))],
-            "golden_conv1_int8": [16, int(dataset_cfg.get("time_steps", 250))],
-            "golden_conv2_int8": [32, int(dataset_cfg.get("time_steps", 250))],
-            "golden_gap_int8": [32],
-            "golden_logits_int8": [int(dataset_cfg.get("num_classes", 7))],
-        },
+        "tensor_shapes": tensor_shapes_for_config(config),
         "quant_params_file": "quant_params.json",
         "activation_scales": quant_params.get("activations", {}),
+        "vector_exports": vector_exports,
+        "model_arrays": model_array_files,
         "samples": samples,
     }
+
+
+def model_name_from_config(config: dict[str, Any]) -> str:
+    return str(config.get("model", {}).get("name", "tiny_csi_cnn"))
+
+
+def model_display_name(model_name: str) -> str:
+    if model_name == "hw_tcn_csi":
+        return "HWTcnCSI"
+    return "TinyCSIConvNet"
+
+
+def vector_exports_for_config(config: dict[str, Any]) -> dict[str, str]:
+    if model_name_from_config(config) == "hw_tcn_csi":
+        return HW_TCN_CSI_VECTOR_EXPORTS
+    return TINY_CSI_VECTOR_EXPORTS
+
+
+def tensor_shapes_for_config(config: dict[str, Any]) -> dict[str, list[int]]:
+    dataset_cfg = config.get("dataset", {})
+    channels = int(dataset_cfg.get("channels", 90))
+    time_steps = int(dataset_cfg.get("time_steps", 250))
+    num_classes = int(dataset_cfg.get("num_classes", 7))
+    if model_name_from_config(config) == "hw_tcn_csi":
+        return {
+            "input_int8": [channels, time_steps],
+            "stem_int8": [32, time_steps],
+            "block1_dw_int8": [32, time_steps],
+            "block1_pw_int8": [32, time_steps],
+            "block1_residual_int8": [32, time_steps],
+            "block1_relu_int8": [32, time_steps],
+            "block2_dw_int8": [32, time_steps],
+            "block2_pw_int8": [48, time_steps],
+            "block2_relu_int8": [48, time_steps],
+            "block3_dw_int8": [48, time_steps],
+            "block3_pw_int8": [64, time_steps],
+            "block3_relu_int8": [64, time_steps],
+            "gap_int8": [64],
+            "logits_int8": [num_classes],
+        }
+    return {
+        "input_int8": [channels, time_steps],
+        "conv1_post_relu_int8": [16, time_steps],
+        "conv2_post_relu_int8": [32, time_steps],
+        "gap_int8": [32],
+        "logits_int8": [num_classes],
+    }
+
+
+def export_quant_text_files(
+    quant_dir: Path,
+    out_dir: Path,
+    quant_params: dict[str, Any],
+) -> dict[str, dict[str, str]]:
+    weights = np.load(quant_dir / "weights_int8.npz")
+    biases = np.load(quant_dir / "biases_int32.npz")
+    model_arrays: dict[str, dict[str, str]] = {
+        "weights_int8": {},
+        "biases_int32": {},
+        "requantization": {},
+    }
+
+    try:
+        for array_name in sorted(weights.files):
+            filename = f"weights/{array_name}_int8.hex"
+            write_signed_decimal_lines(out_dir / filename, weights[array_name].reshape(-1))
+            model_arrays["weights_int8"][array_name] = filename
+        for array_name in sorted(biases.files):
+            filename = f"biases/{array_name}_int32.hex"
+            write_signed_decimal_lines(out_dir / filename, biases[array_name].reshape(-1))
+            model_arrays["biases_int32"][array_name] = filename
+    finally:
+        weights.close()
+        biases.close()
+
+    for step_name, params in sorted(quant_params.get("requantization", {}).items()):
+        filename = f"requant/{step_name}_m_s.hex"
+        write_signed_decimal_lines(
+            out_dir / filename,
+            np.array([int(params["M"]), int(params["S"])], dtype=np.int64),
+        )
+        model_arrays["requantization"][step_name] = filename
+
+    save_json(quant_params, out_dir / "quant_params.json")
+    return model_arrays
 
 
 def load_json(path: str | Path) -> dict[str, Any]:

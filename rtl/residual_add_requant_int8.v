@@ -1,0 +1,61 @@
+`timescale 1ns/1ps
+`include "fixed_point_pkg.vh"
+
+// residual_add_requant_int8
+// -------------------------
+// Scale-align two signed INT8 residual branches and saturate the sum:
+//
+//   y = sat_int8(((left  * left_multiplier)  >>> left_shift) +
+//                ((right * right_multiplier) >>> right_shift))
+//
+// This is the hardware boundary needed by the HWTcnCSI block1 residual path,
+// where the pointwise branch and the stem branch can have different activation
+// scales after PTQ.
+
+module residual_add_requant_int8 #(
+    parameter DATA_WIDTH = `INT8_WIDTH,
+    parameter ACC_WIDTH  = `INT32_WIDTH
+) (
+    input  wire signed [DATA_WIDTH-1:0] left_in,
+    input  wire signed [DATA_WIDTH-1:0] right_in,
+    input  wire signed [ACC_WIDTH-1:0]  left_multiplier,
+    input  wire [7:0]                   left_shift,
+    input  wire signed [ACC_WIDTH-1:0]  right_multiplier,
+    input  wire [7:0]                   right_shift,
+    output reg  signed [DATA_WIDTH-1:0] y_out
+);
+
+    localparam WIDE_WIDTH = (2 * ACC_WIDTH) + 1;
+    localparam signed [WIDE_WIDTH-1:0] INT8_MAX_WIDE = 127;
+    localparam signed [WIDE_WIDTH-1:0] INT8_MIN_WIDE = -128;
+
+    wire signed [ACC_WIDTH-1:0] left_ext;
+    wire signed [ACC_WIDTH-1:0] right_ext;
+    wire signed [(2*ACC_WIDTH)-1:0] left_scaled;
+    wire signed [(2*ACC_WIDTH)-1:0] right_scaled;
+    wire signed [(2*ACC_WIDTH)-1:0] left_shifted;
+    wire signed [(2*ACC_WIDTH)-1:0] right_shifted;
+    wire signed [WIDE_WIDTH-1:0] sum_shifted;
+
+    assign left_ext = {{(ACC_WIDTH-DATA_WIDTH){left_in[DATA_WIDTH-1]}}, left_in};
+    assign right_ext = {{(ACC_WIDTH-DATA_WIDTH){right_in[DATA_WIDTH-1]}}, right_in};
+
+    assign left_scaled = left_ext * left_multiplier;
+    assign right_scaled = right_ext * right_multiplier;
+    assign left_shifted = left_scaled >>> left_shift;
+    assign right_shifted = right_scaled >>> right_shift;
+    assign sum_shifted =
+        {left_shifted[(2*ACC_WIDTH)-1], left_shifted} +
+        {right_shifted[(2*ACC_WIDTH)-1], right_shifted};
+
+    always @(*) begin
+        if (sum_shifted > INT8_MAX_WIDE) begin
+            y_out = `INT8_SAT_MAX;
+        end else if (sum_shifted < INT8_MIN_WIDE) begin
+            y_out = `INT8_SAT_MIN;
+        end else begin
+            y_out = sum_shifted[DATA_WIDTH-1:0];
+        end
+    end
+
+endmodule

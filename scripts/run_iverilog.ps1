@@ -61,6 +61,9 @@ Invoke-Sim $Vvp (Join-Path $BuildDir "tb_requantize.vvp") (Join-Path $LogDir "tb
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_requantize_pipe.vvp"), "rtl\requantize_pipe.v", "tb\verilog\tb_requantize_pipe.v") (Join-Path $LogDir "tb_requantize_pipe_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_requantize_pipe.vvp") (Join-Path $LogDir "tb_requantize_pipe_sim.log")
 
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_residual_add_requant_int8.vvp"), "rtl\residual_add_requant_int8.v", "tb\verilog\tb_residual_add_requant_int8.v") (Join-Path $LogDir "tb_residual_add_requant_int8_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_residual_add_requant_int8.vvp") (Join-Path $LogDir "tb_residual_add_requant_int8_sim.log")
+
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_fc_engine.vvp"), "rtl\fc_engine.v", "tb\verilog\tb_fc_engine.v") (Join-Path $LogDir "tb_fc_engine_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_fc_engine.vvp") (Join-Path $LogDir "tb_fc_engine_sim.log")
 

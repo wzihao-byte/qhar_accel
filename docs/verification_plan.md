@@ -11,6 +11,7 @@ Unit tests target individual RTL blocks with deterministic examples:
 - `tb_sat_int8.v` verifies signed INT32 to INT8 saturation at zero, in-range values, boundaries, and out-of-range values.
 - `tb_requantize.v` verifies signed INT32 multiplier-shift requantization followed by INT8 saturation.
 - `tb_requantize_pipe.v` verifies the four-stage pipelined version of the same requantization contract.
+- `tb_residual_add_requant_int8.v` verifies the HWTcnCSI residual scale-alignment add, including positive, negative, shift, and saturation cases.
 - `tb_fc_engine.v` verifies a small fully connected layer with hand-computed outputs.
 - `tb_conv1d_engine.v` reads Python-exported tiny vectors and compares raw INT32 Conv1D outputs.
 - `tb_conv1d_engine_mc.v` verifies the BRAM-port multi-cycle Conv1D engine and its channel-major flattening formulas.
@@ -53,6 +54,7 @@ for now. A future integration test can connect:
 
 ```text
 Depthwise Conv1D -> requantize -> ReLU -> Pointwise Conv1D -> requantize
+Residual add -> ReLU
 ```
 
 after the arithmetic blocks have been aligned against the Python INT8 golden
@@ -112,6 +114,14 @@ RTL simulation uses selected tiny vectors to prove arithmetic and memory order.
 Future RTL tests can load full exported vectors from `tb/vectors/` once the
 streaming Conv1D and top-level engines are complete.
 
+For HWTcnCSI, `scripts/run_export_hw_tcn_vectors.ps1` exports a hardware-mode
+RTL vector corpus under `tb/vectors/hw_tcn_csi`. The corpus includes input
+samples, every HWTcnCSI INT8 layer boundary, GAP, logits, weights, biases,
+and per-step M/S requantization files. The manifest records
+`"requant_mode": "hardware"` because these vectors are intended for bit-exact
+RTL comparison, not for preserving the original floating-point-rounded PTQ
+accuracy reference.
+
 ## Logging
 
 `scripts/run_iverilog.ps1` writes compile and simulation logs under
@@ -140,6 +150,7 @@ and the HWTcnCSI-support tests:
 tb_sat_int8
 tb_requantize
 tb_requantize_pipe
+tb_residual_add_requant_int8
 tb_depthwise_conv1d
 tb_pointwise_conv1d
 ```

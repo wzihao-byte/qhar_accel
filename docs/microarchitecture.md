@@ -64,6 +64,29 @@ The first version is combinational and uses a signed 64-bit intermediate for
 the product. Rounding can be added later once the Python reference and RTL
 policy are fixed to the same rule.
 
+## Residual Add Requantization
+
+HWTcnCSI block1 has a residual path:
+
+```text
+block1_residual = block1_pw + stem
+```
+
+After PTQ these two INT8 tensors can have different activation scales, so the
+RTL path cannot add the raw INT8 values directly. `residual_add_requant_int8`
+aligns both branches with exported multiplier-shift constants and then
+saturates the sum:
+
+```text
+y = sat_int8(((left  * M_left)  >>> S_left) +
+             ((right * M_right) >>> S_right))
+```
+
+For the current HWTcnCSI quantization files, the corresponding steps are
+`block1_pw_to_block1_residual` and `stem_to_block1_residual` in
+`quant_params.json`. ReLU is still a separate stage so the same residual
+primitive can be reused for non-ReLU residual paths if the model changes.
+
 ## MAC Unit
 
 `mac_unit` is a combinational signed multiply-add block:

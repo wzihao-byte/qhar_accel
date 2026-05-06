@@ -40,6 +40,12 @@ while controlling parameter and MAC counts. It is the proposed model in this
 repository, and the UT-HAR FP32/INT8 workflow has now been completed for both
 TinyCSIConvNet and HWTcnCSI.
 
+The HWTcnCSI RTL/IP direction is captured in
+`docs/hw_tcn_csi_rtl_architecture.md`. That plan keeps the core board-agnostic
+and focuses the evidence package on fixed-point golden matching, RTL
+simulation, Vivado synthesis reports, and clear customer integration
+boundaries.
+
 ## 3. Workflow
 
 The pipeline is linear: dataset preparation, FP32 training, INT8
@@ -119,6 +125,7 @@ For the proposed HWTcnCSI path, the project adds standalone RTL arithmetic
 blocks before a full optimized accelerator is attempted: `sat_int8` for
 combinational signed INT32 to INT8 saturation, `requantize` for combinational
 signed INT32 multiplier-shift requantization with saturation,
+`residual_add_requant_int8` for scale-aligned INT8 residual addition,
 `depthwise_conv1d` for same-length dilated depthwise Conv1D with INT8 inputs
 and weights and INT32 bias and output, and `pointwise_conv1d` for 1x1
 channel-mixing convolution with the same precision contract. These blocks are
@@ -162,6 +169,20 @@ INT8 golden model, and refreshes
 preserves the FP32 prediction almost exactly: prediction agreement is 0.9820,
 mean absolute logit error is 0.3269, and maximum absolute logit error is
 3.8619 over 500 UT-HAR test samples.
+
+For RTL work, HWTcnCSI vectors are exported with hardware-style integer M/S
+requantization:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_export_hw_tcn_vectors.ps1
+```
+
+This writes `tb/vectors/hw_tcn_csi/manifest.json`, input samples, all
+HWTcnCSI layer-boundary INT8 tensors, weights, biases, and requantization
+constants. The hardware-mode arithmetic is bit-exact with the current RTL
+right-shift policy, but it is not yet the best accuracy point: the current
+UT-HAR hardware-mode check is 0.7980 accuracy and 0.7602 macro-F1, versus
+0.8820 and 0.8519 for the original floating-point-rounded PTQ reference.
 
 ![FP32 vs INT8 comparison](reports/figures/08_fp32_vs_int8.png)
 

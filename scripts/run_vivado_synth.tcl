@@ -68,6 +68,7 @@ set rtl_files [list \
     [file join $rtl_dir "sat_int8.v"] \
     [file join $rtl_dir "requantize.v"] \
     [file join $rtl_dir "requantize_pipe.v"] \
+    [file join $rtl_dir "residual_add_requant_int8.v"] \
     [file join $rtl_dir "relu_vec.v"] \
     [file join $rtl_dir "gap_engine_mc.v"] \
     [file join $rtl_dir "conv1d_engine_mc.v"] \
