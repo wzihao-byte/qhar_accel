@@ -38,6 +38,9 @@ module tb_qhar_tiny_int8_top_mc_golden;
     wire signed [31:0] logit0_out;
     wire signed [31:0] logit1_out;
     wire signed [31:0] logit2_out;
+    wire input_act_rd_valid;
+    wire [15:0] input_act_rd_addr;
+    reg signed [7:0] input_act_rd_data;
 
     reg signed [7:0] input_all [0:(SAMPLE_COUNT*INPUT_DEPTH)-1];
     reg signed [7:0] conv1_weight_tb [0:CONV1_W_DEPTH-1];
@@ -99,6 +102,9 @@ module tb_qhar_tiny_int8_top_mc_golden;
         .cfg_target(cfg_target),
         .cfg_addr(cfg_addr),
         .cfg_wdata(cfg_wdata),
+        .input_act_rd_valid(input_act_rd_valid),
+        .input_act_rd_addr(input_act_rd_addr),
+        .input_act_rd_data(input_act_rd_data),
         .done(done),
         .output_valid(output_valid),
         .class_out(class_out),
@@ -112,6 +118,14 @@ module tb_qhar_tiny_int8_top_mc_golden;
         forever #5 clk = ~clk;
     end
 
+    always @(posedge clk) begin
+        if (rst) begin
+            input_act_rd_data <= 8'sd0;
+        end else if (input_act_rd_valid) begin
+            input_act_rd_data <= input_all[(sample_idx * INPUT_DEPTH) + input_act_rd_addr];
+        end
+    end
+
     initial begin
         errors = 0;
         rst = 1'b1;
@@ -120,6 +134,7 @@ module tb_qhar_tiny_int8_top_mc_golden;
         cfg_target = 3'd0;
         cfg_addr = 16'd0;
         cfg_wdata = 32'sd0;
+        input_act_rd_data = 8'sd0;
 
         input_file      = "tests/golden/perf_baseline/tensors/input_int8_samples.hex";
         conv1_w_file    = "tests/golden/perf_baseline/weights/conv1_weight_int8.hex";
@@ -194,10 +209,10 @@ module tb_qhar_tiny_int8_top_mc_golden;
         begin
             sample_base = sample * CONV1_ACT_DEPTH;
             for (idx = 0; idx < CONV1_ACT_DEPTH; idx = idx + 1) begin
-                if (dut.u_act_buf.u_bank1.mem[idx] !== expected_conv1_relu[sample_base + idx]) begin
+                if (dut.g_act_local.u_act_buf.u_bank1.mem[idx] !== expected_conv1_relu[sample_base + idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc_golden sample=%0d conv1_relu idx=%0d expected=%0d actual=%0d",
                              sample, idx, expected_conv1_relu[sample_base + idx],
-                             dut.u_act_buf.u_bank1.mem[idx]);
+                             dut.g_act_local.u_act_buf.u_bank1.mem[idx]);
                     errors = errors + 1;
                 end
             end

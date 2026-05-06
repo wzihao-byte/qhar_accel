@@ -30,6 +30,14 @@ module tb_qhar_tiny_int8_top_mc;
     wire signed [31:0] logit0_out;
     wire signed [31:0] logit1_out;
     wire signed [31:0] logit2_out;
+    wire input_act_rd_valid;
+    wire [15:0] input_act_rd_addr;
+    reg signed [7:0] input_act_rd_data;
+    wire conv1_w_stream_req_valid;
+    wire [15:0] conv1_w_stream_req_addr;
+    wire conv1_w_stream_req_ready;
+    reg signed [7:0] conv1_w_stream_rsp_data;
+    reg conv1_w_stream_rsp_valid;
 
     reg signed [7:0] input_mem_tb [0:(C_IN*T_IN)-1];
     reg signed [7:0] conv1_weight_tb [0:(C1*C_IN*K1)-1];
@@ -63,6 +71,7 @@ module tb_qhar_tiny_int8_top_mc;
     integer gap_sum;
     integer best_class;
     integer best_logit;
+    reg signed [7:0] actual_conv1_relu;
 
     reg [1023:0] input_file;
     reg [1023:0] conv1_w_file;
@@ -93,6 +102,14 @@ module tb_qhar_tiny_int8_top_mc;
         .cfg_target(cfg_target),
         .cfg_addr(cfg_addr),
         .cfg_wdata(cfg_wdata),
+        .input_act_rd_valid(input_act_rd_valid),
+        .input_act_rd_addr(input_act_rd_addr),
+        .input_act_rd_data(input_act_rd_data),
+        .conv1_w_stream_req_valid(conv1_w_stream_req_valid),
+        .conv1_w_stream_req_addr(conv1_w_stream_req_addr),
+        .conv1_w_stream_req_ready(conv1_w_stream_req_ready),
+        .conv1_w_stream_rsp_data(conv1_w_stream_rsp_data),
+        .conv1_w_stream_rsp_valid(conv1_w_stream_rsp_valid),
         .done(done),
         .output_valid(output_valid),
         .class_out(class_out),
@@ -101,9 +118,28 @@ module tb_qhar_tiny_int8_top_mc;
         .logit2_out(logit2_out)
     );
 
+    assign conv1_w_stream_req_ready = 1'b1;
+
     initial begin
         clk = 1'b0;
         forever #5 clk = ~clk;
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
+            input_act_rd_data <= 8'sd0;
+            conv1_w_stream_rsp_data <= 8'sd0;
+            conv1_w_stream_rsp_valid <= 1'b0;
+        end else begin
+            conv1_w_stream_rsp_valid <= 1'b0;
+            if (input_act_rd_valid) begin
+                input_act_rd_data <= input_mem_tb[input_act_rd_addr];
+            end
+            if (conv1_w_stream_req_valid && conv1_w_stream_req_ready) begin
+                conv1_w_stream_rsp_data <= conv1_weight_tb[conv1_w_stream_req_addr];
+                conv1_w_stream_rsp_valid <= 1'b1;
+            end
+        end
     end
 
     initial begin
@@ -115,6 +151,9 @@ module tb_qhar_tiny_int8_top_mc;
         cfg_target = 3'd0;
         cfg_addr = 16'd0;
         cfg_wdata = 32'sd0;
+        input_act_rd_data = 8'sd0;
+        conv1_w_stream_rsp_data = 8'sd0;
+        conv1_w_stream_rsp_valid = 1'b0;
 
         input_file          = "tb/vectors/tiny_int8_top/input_int8.hex";
         conv1_w_file        = "tb/vectors/tiny_int8_top/conv1_weight_int8.hex";
@@ -309,9 +348,16 @@ module tb_qhar_tiny_int8_top_mc;
     task compare_internal;
         begin
             for (idx = 0; idx < C1*T_IN; idx = idx + 1) begin
-                if (dut.u_act_buf.u_bank1.mem[idx] !== expected_conv1_relu[idx]) begin
+`ifdef QHAR_PROFILE_COST
+                actual_conv1_relu = dut.g_act_external.u_conv1_relu_bram.mem[idx];
+`elsif QHAR_PROFILE_COST_MIN
+                actual_conv1_relu = dut.g_act_external.u_conv1_relu_bram.mem[idx];
+`else
+                actual_conv1_relu = dut.g_act_local.u_act_buf.u_bank1.mem[idx];
+`endif
+                if (actual_conv1_relu !== expected_conv1_relu[idx]) begin
                     $display("FAIL tb_qhar_tiny_int8_top_mc conv1_relu idx=%0d expected=%0d actual=%0d",
-                             idx, expected_conv1_relu[idx], dut.u_act_buf.u_bank1.mem[idx]);
+                             idx, expected_conv1_relu[idx], actual_conv1_relu);
                     errors = errors + 1;
                 end
             end

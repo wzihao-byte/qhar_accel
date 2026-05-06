@@ -68,12 +68,16 @@ if ($Part -ne "") {
     $env:PART = $Part
 }
 & $VivadoExe @ArgsList *>&1 | Tee-Object -FilePath $LogPath
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "[run_vivado_synth] vivado exited with code $LASTEXITCODE; not claiming success."
+$VivadoErrorInLog = Select-String -Path $LogPath -Pattern "ERROR: \[" -Quiet
+if (($LASTEXITCODE -ne 0) -or $VivadoErrorInLog) {
+    Write-Host "[run_vivado_synth] vivado failed or emitted ERROR; not claiming success."
     if (-not $SkipParse) {
         & python -m python.parse_vivado_reports --top $Top
     }
-    exit $LASTEXITCODE
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    exit 1
 }
 
 if (-not $SkipParse) {

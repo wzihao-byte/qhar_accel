@@ -8,8 +8,11 @@
 //
 // The top keeps runtime-loadable model memories, but the main datapath is now
 // stream fused:
-//   cfg load  -> act_buf bank0, conv1_w_bram, conv1_b_bram, conv2_w_bram,
-//                conv2_b_bram, fc_w_bram, fc_b_bram, requant_params (regs)
+//   cfg load  -> act_buf bank0, conv1_b_bram, conv2_w_bram, conv2_b_bram,
+//                fc_w_bram, fc_b_bram, requant_params (regs)
+//                PERF keeps resident input/Conv1 weights; COST reads input
+//                through an external sync port and streams Conv1 weights into
+//                a one-output-channel cache.
 //   conv1     -> packed4 window-buffer Conv1 -> requantize_pipe -> ReLU -> act_buf bank1
 //   conv2     -> read act_buf bank1 -> conv1d_engine_mc -> requantize_pipe
 //                -> ReLU -> streaming GAP sums
@@ -37,6 +40,10 @@ module qhar_tiny_int8_top_mc #(
     parameter GAP_ACC_WIDTH   = `QHAR_DEFAULT_GAP_ACC_WIDTH,
     parameter PAR_OUT        = 1,
     parameter PAR_MAC        = `QHAR_DEFAULT_PAR_MAC,
+    parameter INPUT_ACT_LOCAL_SOURCE = `QHAR_DEFAULT_INPUT_ACT_LOCAL_SOURCE,
+    parameter CONV1_WEIGHT_CACHE = `QHAR_DEFAULT_CONV1_WEIGHT_CACHE,
+    parameter CONV1_WEIGHT_LOCAL_SOURCE = `QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE,
+    parameter CONV2_WEIGHT_STYLE = `QHAR_DEFAULT_CONV2_WEIGHT_STYLE,
     parameter CFG_ADDR_WIDTH = 16
 ) (
     input  wire                              clk,
@@ -47,6 +54,16 @@ module qhar_tiny_int8_top_mc #(
     input  wire [2:0]                        cfg_target,
     input  wire [CFG_ADDR_WIDTH-1:0]         cfg_addr,
     input  wire signed [ACC_WIDTH-1:0]       cfg_wdata,
+
+    output wire                              input_act_rd_valid,
+    output wire [CFG_ADDR_WIDTH-1:0]         input_act_rd_addr,
+    input  wire signed [DATA_WIDTH-1:0]      input_act_rd_data,
+
+    output wire                              conv1_w_stream_req_valid,
+    output wire [CFG_ADDR_WIDTH-1:0]         conv1_w_stream_req_addr,
+    input  wire                              conv1_w_stream_req_ready,
+    input  wire signed [DATA_WIDTH-1:0]      conv1_w_stream_rsp_data,
+    input  wire                              conv1_w_stream_rsp_valid,
 
     output reg                               done,
     output reg                               output_valid,
@@ -75,6 +92,7 @@ module qhar_tiny_int8_top_mc #(
     localparam CONV1_TOTAL_TAPS = C_IN * K1;
     localparam CONV1_TAP_GROUPS = (CONV1_TOTAL_TAPS + PAR_MAC - 1) / PAR_MAC;
     localparam CONV1_W_PACK_DEPTH = C1 * CONV1_TAP_GROUPS;
+    localparam CONV1_W_CACHE_DEPTH = CONV1_TAP_GROUPS;
     localparam CONV1_B_DEPTH    = C1;
     localparam CONV1_ACC_DEPTH  = C1 * T_IN;
     localparam CONV1_RELU_DEPTH = C1 * T_IN;
@@ -98,8 +116,10 @@ module qhar_tiny_int8_top_mc #(
     localparam ACT_BUF_AW    = clog2_min1(ACT_BUF_DEPTH);
     localparam CONV1_W_AW    = clog2_min1(CONV1_W_DEPTH);
     localparam CONV1_W_PACK_AW = clog2_min1(CONV1_W_PACK_DEPTH);
+    localparam CONV1_W_CACHE_AW = clog2_min1(CONV1_W_CACHE_DEPTH);
     localparam CONV1_B_AW    = clog2_min1(CONV1_B_DEPTH);
     localparam CONV1_ACC_AW  = clog2_min1(CONV1_ACC_DEPTH);
+    localparam CONV1_OCH_AW  = clog2_min1(T_IN);
     localparam CONV1_RELU_AW = clog2_min1(CONV1_RELU_DEPTH);
     localparam CONV2_W_AW    = clog2_min1(CONV2_W_DEPTH);
     localparam CONV2_B_AW    = clog2_min1(CONV2_B_DEPTH);
@@ -110,21 +130,23 @@ module qhar_tiny_int8_top_mc #(
     localparam FC_ACC_AW     = clog2_min1(FC_ACC_DEPTH);
 
     localparam S_IDLE         = 5'd0;
-    localparam S_CONV1_PREP   = 5'd1;
-    localparam S_CONV1_RUN    = 5'd2;
-    localparam S_CONV1_DRAIN  = 5'd3;
-    localparam S_CONV2_PREP   = 5'd4;
-    localparam S_CONV2_RUN    = 5'd5;
-    localparam S_CONV2_DRAIN  = 5'd6;
-    localparam S_GAP_DIV_INIT = 5'd7;
-    localparam S_GAP_DIV_STEP = 5'd8;
-    localparam S_GAP_WRITE    = 5'd9;
-    localparam S_FC_PREP      = 5'd10;
-    localparam S_FC_RUN       = 5'd11;
-    localparam S_ARG_R        = 5'd12;
-    localparam S_ARG_W        = 5'd13;
-    localparam S_ARG_X        = 5'd14;
-    localparam S_DONE         = 5'd15;
+    localparam S_CONV1_LOAD   = 5'd1;
+    localparam S_CONV1_LOAD_WAIT = 5'd2;
+    localparam S_CONV1_PREP   = 5'd3;
+    localparam S_CONV1_RUN    = 5'd4;
+    localparam S_CONV1_DRAIN  = 5'd5;
+    localparam S_CONV2_PREP   = 5'd6;
+    localparam S_CONV2_RUN    = 5'd7;
+    localparam S_CONV2_DRAIN  = 5'd8;
+    localparam S_GAP_DIV_INIT = 5'd9;
+    localparam S_GAP_DIV_STEP = 5'd10;
+    localparam S_GAP_WRITE    = 5'd11;
+    localparam S_FC_PREP      = 5'd12;
+    localparam S_FC_RUN       = 5'd13;
+    localparam S_ARG_R        = 5'd14;
+    localparam S_ARG_W        = 5'd15;
+    localparam S_ARG_X        = 5'd16;
+    localparam S_DONE         = 5'd17;
 
     reg [4:0] state;
 
@@ -212,18 +234,35 @@ module qhar_tiny_int8_top_mc #(
     wire                         conv1_w_we;
     wire [CONV1_W_AW-1:0]        conv1_w_wa;
     wire signed [DATA_WIDTH-1:0] conv1_w_wd;
-    wire [CONV1_W_PACK_AW-1:0]   conv1_w_pack_ra;
-    wire [PAR_MAC*DATA_WIDTH-1:0] conv1_w_pack_rd;
+    wire [CONV1_W_PACK_AW-1:0]   conv1_w_pack_ra_full;
+    wire [CONV1_W_CACHE_AW-1:0]  conv1_w_pack_ra_cache;
+    wire [PAR_MAC*DATA_WIDTH-1:0] conv1_w_pack_rd_full;
+    wire [PAR_MAC*DATA_WIDTH-1:0] conv1_w_pack_rd_cache;
+    wire [CONV1_W_AW-1:0]        conv1_w_stream_req_addr_local;
+    reg                          conv1_w_cache_load_start;
+    wire                         conv1_w_cache_load_busy;
+    wire                         conv1_w_cache_load_done;
+    reg  [31:0]                  conv1_cache_ch;
 
     wire                         conv1_b_we;
     wire [CONV1_B_AW-1:0]        conv1_b_wa;
     wire signed [CONV1_ACC_WIDTH-1:0] conv1_b_wd;
+    wire [CONV1_B_AW-1:0]        conv1_b_ra_full;
+    wire [CONV1_B_AW-1:0]        conv1_b_ra_cache;
+    wire                         conv1_b_ra_cache_unused;
     wire [CONV1_B_AW-1:0]        conv1_b_ra;
     wire signed [CONV1_ACC_WIDTH-1:0] conv1_b_rd;
 
+    wire                         conv1_acc_we_full;
+    wire [CONV1_ACC_AW-1:0]      conv1_acc_wa_full;
+    wire signed [CONV1_ACC_WIDTH-1:0] conv1_acc_wd_full;
+    wire                         conv1_acc_we_cache;
+    wire [CONV1_OCH_AW-1:0]      conv1_acc_wa_cache;
+    wire signed [CONV1_ACC_WIDTH-1:0] conv1_acc_wd_cache;
     wire                         conv1_acc_we;
     wire [CONV1_ACC_AW-1:0]      conv1_acc_wa;
     wire signed [CONV1_ACC_WIDTH-1:0] conv1_acc_wd;
+    wire [31:0]                  conv1_acc_wa_cache_abs;
     wire signed [ACC_WIDTH-1:0]  conv1_acc_wd_ext;
 
     reg                          conv1_relu_we;
@@ -236,6 +275,7 @@ module qhar_tiny_int8_top_mc #(
     wire [ACT_BUF_AW-1:0]        act_buf_wr_addr;
     wire [ACT_BUF_AW-1:0]        act_buf_rd_addr;
     wire signed [DATA_WIDTH-1:0] act_buf_rd_data;
+    wire signed [DATA_WIDTH-1:0] conv1_relu_bank_rd_data;
 
     wire                         conv2_w_we;
     wire [CONV2_W_AW-1:0]        conv2_w_wa;
@@ -291,46 +331,115 @@ module qhar_tiny_int8_top_mc #(
     assign act_buf_seed_wa = input_wa;
     assign act_buf_wr_addr = conv1_relu_wa;
     assign act_buf_rd_addr = act_buf_phase ? conv1_relu_ra : input_ra;
-    assign input_rd = act_buf_rd_data;
-    assign conv1_relu_rd = act_buf_rd_data;
 
-    act_buf_pingpong #(
-        .DATA_WIDTH(DATA_WIDTH),
-        .DEPTH(ACT_BUF_DEPTH),
-        .ADDR_WIDTH(ACT_BUF_AW),
-        .STYLE("block")
-    ) u_act_buf (
-        .clk(clk),
-        .rst(rst),
-        .phase(act_buf_phase),
-        .seed_wr_en(input_we),
-        .seed_wr_addr(act_buf_seed_wa),
-        .seed_wr_data(input_wd),
-        .wr_en(conv1_relu_we),
-        .wr_addr(act_buf_wr_addr),
-        .wr_data(conv1_relu_wd),
-        .rd_addr(act_buf_rd_addr),
-        .rd_data(act_buf_rd_data)
-    );
+    generate
+        if (INPUT_ACT_LOCAL_SOURCE) begin : g_act_local
+            assign input_act_rd_valid = 1'b0;
+            assign input_act_rd_addr = {CFG_ADDR_WIDTH{1'b0}};
+            assign input_rd = act_buf_rd_data;
+            assign conv1_relu_rd = act_buf_rd_data;
 
-    bram_sp_pack4_i8 #(
-        .SCALAR_DEPTH(CONV1_W_DEPTH),
-        .SCALAR_ADDR_W(CONV1_W_AW),
-        .GROUP_SIZE(CONV1_TOTAL_TAPS),
-        .PACK_LANES(PAR_MAC),
-        .PACK_DEPTH(CONV1_W_PACK_DEPTH),
-        .PACK_ADDR_W(CONV1_W_PACK_AW),
-        .STYLE("block")
-    ) u_conv1_w_bram (
-        .clk(clk),
-        .wr_en(conv1_w_we),
-        .wr_addr(conv1_w_wa),
-        .wr_data(conv1_w_wd),
-        .rd_pack_addr(conv1_w_pack_ra),
-        .rd_pack_data(conv1_w_pack_rd)
-    );
+            act_buf_pingpong #(
+                .DATA_WIDTH(DATA_WIDTH),
+                .DEPTH(ACT_BUF_DEPTH),
+                .BANK0_DEPTH(INPUT_DEPTH),
+                .BANK1_DEPTH(CONV1_RELU_DEPTH),
+                .ADDR_WIDTH(ACT_BUF_AW),
+                .STYLE("block")
+            ) u_act_buf (
+                .clk(clk),
+                .rst(rst),
+                .phase(act_buf_phase),
+                .seed_wr_en(input_we),
+                .seed_wr_addr(act_buf_seed_wa),
+                .seed_wr_data(input_wd),
+                .wr_en(conv1_relu_we),
+                .wr_addr(act_buf_wr_addr),
+                .wr_data(conv1_relu_wd),
+                .rd_addr(act_buf_rd_addr),
+                .rd_data(act_buf_rd_data)
+            );
+        end else begin : g_act_external
+            assign input_act_rd_valid = (state == S_CONV1_RUN) || (state == S_CONV1_DRAIN);
+            assign input_act_rd_addr = {{(CFG_ADDR_WIDTH-INPUT_AW){1'b0}}, input_ra};
+            assign input_rd = input_act_rd_data;
+            assign conv1_relu_rd = conv1_relu_bank_rd_data;
+
+            bram_sp #(
+                .DATA_WIDTH(DATA_WIDTH),
+                .DEPTH(CONV1_RELU_DEPTH),
+                .ADDR_WIDTH(CONV1_RELU_AW),
+                .STYLE("block")
+            ) u_conv1_relu_bram (
+                .clk(clk),
+                .wr_en(conv1_relu_we),
+                .wr_addr(conv1_relu_wa),
+                .wr_data(conv1_relu_wd),
+                .rd_addr(conv1_relu_ra),
+                .rd_data(conv1_relu_bank_rd_data)
+            );
+        end
+    endgenerate
+
+    generate
+        if (CONV1_WEIGHT_CACHE) begin : g_conv1_w_cache
+            conv1_weight_stream_cache #(
+                .C_OUT(C1),
+                .TOTAL_TAPS(CONV1_TOTAL_TAPS),
+                .LANES(PAR_MAC),
+                .DATA_WIDTH(DATA_WIDTH),
+                .SCALAR_DEPTH(CONV1_W_DEPTH),
+                .CACHE_DEPTH(CONV1_W_CACHE_DEPTH),
+                .SCALAR_ADDR_W(CONV1_W_AW),
+                .CH_ADDR_W(CONV1_B_AW),
+                .CACHE_ADDR_W(CONV1_W_CACHE_AW),
+                .LOCAL_SOURCE(CONV1_WEIGHT_LOCAL_SOURCE),
+                .STYLE("distributed")
+            ) u_conv1_w_stream_cache (
+                .clk(clk),
+                .rst(rst),
+                .cfg_we(conv1_w_we),
+                .cfg_addr(conv1_w_wa),
+                .cfg_wdata(conv1_w_wd),
+                .load_start(conv1_w_cache_load_start),
+                .load_out_ch(conv1_cache_ch[CONV1_B_AW-1:0]),
+                .load_busy(conv1_w_cache_load_busy),
+                .load_done(conv1_w_cache_load_done),
+                .rd_pack_addr(conv1_w_pack_ra_cache),
+                .rd_pack_data(conv1_w_pack_rd_cache),
+                .src_req_valid(conv1_w_stream_req_valid),
+                .src_req_addr(conv1_w_stream_req_addr_local),
+                .src_req_ready(conv1_w_stream_req_ready),
+                .src_rsp_data(conv1_w_stream_rsp_data),
+                .src_rsp_valid(conv1_w_stream_rsp_valid)
+            );
+            assign conv1_w_pack_rd_full = {(PAR_MAC*DATA_WIDTH){1'b0}};
+        end else begin : g_conv1_w_resident
+            bram_sp_pack4_i8 #(
+                .SCALAR_DEPTH(CONV1_W_DEPTH),
+                .SCALAR_ADDR_W(CONV1_W_AW),
+                .GROUP_SIZE(CONV1_TOTAL_TAPS),
+                .PACK_LANES(PAR_MAC),
+                .PACK_DEPTH(CONV1_W_PACK_DEPTH),
+                .PACK_ADDR_W(CONV1_W_PACK_AW),
+                .STYLE("block")
+            ) u_conv1_w_bram (
+                .clk(clk),
+                .wr_en(conv1_w_we),
+                .wr_addr(conv1_w_wa),
+                .wr_data(conv1_w_wd),
+                .rd_pack_addr(conv1_w_pack_ra_full),
+                .rd_pack_data(conv1_w_pack_rd_full)
+            );
+            assign conv1_w_pack_rd_cache = {(PAR_MAC*DATA_WIDTH){1'b0}};
+            assign conv1_w_cache_load_busy = 1'b0;
+            assign conv1_w_cache_load_done = 1'b0;
+            assign conv1_w_stream_req_valid = 1'b0;
+            assign conv1_w_stream_req_addr_local = {CONV1_W_AW{1'b0}};
+        end
+    endgenerate
     bram_sp #(.DATA_WIDTH(CONV1_ACC_WIDTH), .DEPTH(CONV1_B_DEPTH),    .ADDR_WIDTH(CONV1_B_AW),    .STYLE("distributed")) u_conv1_b_bram   (.clk(clk), .wr_en(conv1_b_we),   .wr_addr(conv1_b_wa),   .wr_data(conv1_b_wd),   .rd_addr(conv1_b_ra),    .rd_data(conv1_b_rd));
-    bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(CONV2_W_DEPTH),    .ADDR_WIDTH(CONV2_W_AW),    .STYLE("block"))       u_conv2_w_bram   (.clk(clk), .wr_en(conv2_w_we),   .wr_addr(conv2_w_wa),   .wr_data(conv2_w_wd),   .rd_addr(conv2_w_ra),    .rd_data(conv2_w_rd));
+    bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(CONV2_W_DEPTH),    .ADDR_WIDTH(CONV2_W_AW),    .STYLE(CONV2_WEIGHT_STYLE)) u_conv2_w_bram   (.clk(clk), .wr_en(conv2_w_we),   .wr_addr(conv2_w_wa),   .wr_data(conv2_w_wd),   .rd_addr(conv2_w_ra),    .rd_data(conv2_w_rd));
     bram_sp #(.DATA_WIDTH(CONV2_ACC_WIDTH), .DEPTH(CONV2_B_DEPTH),    .ADDR_WIDTH(CONV2_B_AW),    .STYLE("distributed")) u_conv2_b_bram   (.clk(clk), .wr_en(conv2_b_we),   .wr_addr(conv2_b_wa),   .wr_data(conv2_b_wd),   .rd_addr(conv2_b_ra),    .rd_data(conv2_b_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(GAP_INT8_DEPTH),   .ADDR_WIDTH(GAP_INT8_AW),   .STYLE("distributed")) u_gap_int8_bram  (.clk(clk), .wr_en(gap_int8_we),  .wr_addr(gap_int8_wa),  .wr_data(gap_int8_wd),  .rd_addr(gap_int8_ra),   .rd_data(gap_int8_rd));
     bram_sp #(.DATA_WIDTH(DATA_WIDTH), .DEPTH(FC_W_DEPTH),       .ADDR_WIDTH(FC_W_AW),       .STYLE("distributed")) u_fc_w_bram      (.clk(clk), .wr_en(fc_w_we),      .wr_addr(fc_w_wa),      .wr_data(fc_w_wd),      .rd_addr(fc_w_ra),       .rd_data(fc_w_rd));
@@ -347,6 +456,7 @@ module qhar_tiny_int8_top_mc #(
     assign conv1_w_we = cfg_we && (cfg_target == CFG_CONV1_W) && (cfg_addr < CONV1_W_DEPTH);
     assign conv1_w_wa = cfg_addr[CONV1_W_AW-1:0];
     assign conv1_w_wd = cfg_wdata[DATA_WIDTH-1:0];
+    assign conv1_w_stream_req_addr = conv1_w_stream_req_addr_local;
 
     assign conv1_b_we = cfg_we && (cfg_target == CFG_CONV1_B) && (cfg_addr < CONV1_B_DEPTH);
     assign conv1_b_wa = cfg_addr[CONV1_B_AW-1:0];
@@ -377,6 +487,10 @@ module qhar_tiny_int8_top_mc #(
     reg  conv1_start;
     wire conv1_busy;
     wire conv1_done;
+    wire conv1_busy_full;
+    wire conv1_done_full;
+    wire conv1_busy_cache;
+    wire conv1_done_cache;
     reg  conv2_start;
     wire conv2_busy;
     wire conv2_done;
@@ -384,32 +498,85 @@ module qhar_tiny_int8_top_mc #(
     reg  fc_started;
     wire fc_done;
 
-    conv1d_engine_mc_pack4_lb #(
-        .C_IN(C_IN),
-        .C_OUT(C1),
-        .T_LEN(T_IN),
-        .K(K1),
-        .PAD(PAD1),
-        .STRIDE(1),
-        .LANES(PAR_MAC),
-        .DATA_WIDTH(DATA_WIDTH),
-        .ACC_WIDTH(CONV1_ACC_WIDTH)
-    ) u_conv1_engine (
-        .clk(clk),
-        .rst(rst),
-        .start(conv1_start),
-        .busy(conv1_busy),
-        .done(conv1_done),
-        .act_rd_addr(input_ra),
-        .act_rd_data(input_rd),
-        .weight_pack_rd_addr(conv1_w_pack_ra),
-        .weight_pack_rd_data(conv1_w_pack_rd),
-        .bias_rd_addr(conv1_b_ra),
-        .bias_rd_data(conv1_b_rd),
-        .out_wr_en(conv1_acc_we),
-        .out_wr_addr(conv1_acc_wa),
-        .out_wr_data(conv1_acc_wd)
-    );
+    assign conv1_busy = CONV1_WEIGHT_CACHE ? conv1_busy_cache : conv1_busy_full;
+    assign conv1_done = CONV1_WEIGHT_CACHE ? conv1_done_cache : conv1_done_full;
+    assign conv1_b_ra_cache = conv1_cache_ch[CONV1_B_AW-1:0];
+    assign conv1_b_ra = CONV1_WEIGHT_CACHE ? conv1_b_ra_cache : conv1_b_ra_full;
+    assign conv1_acc_wa_cache_abs = (conv1_cache_ch * T_IN) + conv1_acc_wa_cache;
+    assign conv1_acc_we = CONV1_WEIGHT_CACHE ? conv1_acc_we_cache : conv1_acc_we_full;
+    assign conv1_acc_wa = CONV1_WEIGHT_CACHE ? conv1_acc_wa_cache_abs[CONV1_ACC_AW-1:0] : conv1_acc_wa_full;
+    assign conv1_acc_wd = CONV1_WEIGHT_CACHE ? conv1_acc_wd_cache : conv1_acc_wd_full;
+
+    generate
+        if (CONV1_WEIGHT_CACHE) begin : g_conv1_engine_cache
+            conv1d_engine_mc_pack4_lb #(
+                .C_IN(C_IN),
+                .C_OUT(1),
+                .T_LEN(T_IN),
+                .K(K1),
+                .PAD(PAD1),
+                .STRIDE(1),
+                .LANES(PAR_MAC),
+                .DATA_WIDTH(DATA_WIDTH),
+                .ACC_WIDTH(CONV1_ACC_WIDTH)
+            ) u_conv1_engine (
+                .clk(clk),
+                .rst(rst),
+                .start(conv1_start),
+                .busy(conv1_busy_cache),
+                .done(conv1_done_cache),
+                .act_rd_addr(input_ra),
+                .act_rd_data(input_rd),
+                .weight_pack_rd_addr(conv1_w_pack_ra_cache),
+                .weight_pack_rd_data(conv1_w_pack_rd_cache),
+                .bias_rd_addr(conv1_b_ra_cache_unused),
+                .bias_rd_data(conv1_b_rd),
+                .out_wr_en(conv1_acc_we_cache),
+                .out_wr_addr(conv1_acc_wa_cache),
+                .out_wr_data(conv1_acc_wd_cache)
+            );
+            assign conv1_busy_full = 1'b0;
+            assign conv1_done_full = 1'b0;
+            assign conv1_w_pack_ra_full = {CONV1_W_PACK_AW{1'b0}};
+            assign conv1_b_ra_full = {CONV1_B_AW{1'b0}};
+            assign conv1_acc_we_full = 1'b0;
+            assign conv1_acc_wa_full = {CONV1_ACC_AW{1'b0}};
+            assign conv1_acc_wd_full = {CONV1_ACC_WIDTH{1'b0}};
+        end else begin : g_conv1_engine_resident
+            conv1d_engine_mc_pack4_lb #(
+                .C_IN(C_IN),
+                .C_OUT(C1),
+                .T_LEN(T_IN),
+                .K(K1),
+                .PAD(PAD1),
+                .STRIDE(1),
+                .LANES(PAR_MAC),
+                .DATA_WIDTH(DATA_WIDTH),
+                .ACC_WIDTH(CONV1_ACC_WIDTH)
+            ) u_conv1_engine (
+                .clk(clk),
+                .rst(rst),
+                .start(conv1_start),
+                .busy(conv1_busy_full),
+                .done(conv1_done_full),
+                .act_rd_addr(input_ra),
+                .act_rd_data(input_rd),
+                .weight_pack_rd_addr(conv1_w_pack_ra_full),
+                .weight_pack_rd_data(conv1_w_pack_rd_full),
+                .bias_rd_addr(conv1_b_ra_full),
+                .bias_rd_data(conv1_b_rd),
+                .out_wr_en(conv1_acc_we_full),
+                .out_wr_addr(conv1_acc_wa_full),
+                .out_wr_data(conv1_acc_wd_full)
+            );
+            assign conv1_busy_cache = 1'b0;
+            assign conv1_done_cache = 1'b0;
+            assign conv1_w_pack_ra_cache = {CONV1_W_CACHE_AW{1'b0}};
+            assign conv1_acc_we_cache = 1'b0;
+            assign conv1_acc_wa_cache = {CONV1_OCH_AW{1'b0}};
+            assign conv1_acc_wd_cache = {CONV1_ACC_WIDTH{1'b0}};
+        end
+    endgenerate
 
     conv1d_engine_mc #(
         .C_IN(C1),
@@ -574,11 +741,15 @@ module qhar_tiny_int8_top_mc #(
 
     wire conv1_out_last_fire;
     wire conv2_out_last_fire;
+    wire conv1_count_reset;
     wire [GAP_ACC_WIDTH:0] gap_div_divisor;
     wire [GAP_ACC_WIDTH:0] gap_div_trial;
 
     assign conv1_out_last_fire = req_out_conv1_fire && (conv1_req_out_count == CONV1_ACC_DEPTH-1);
     assign conv2_out_last_fire = req_out_conv2_fire && (conv2_req_out_count == CONV2_ACC_DEPTH-1);
+    assign conv1_count_reset = CONV1_WEIGHT_CACHE ?
+                               ((state == S_CONV1_LOAD) && (conv1_cache_ch == 32'd0)) :
+                               (state == S_CONV1_PREP);
     assign gap_div_divisor = T_IN;
     assign gap_div_trial = {gap_div_remainder[GAP_ACC_WIDTH-1:0], gap_div_dividend[GAP_ACC_WIDTH-1]};
 
@@ -591,6 +762,8 @@ module qhar_tiny_int8_top_mc #(
             output_valid    <= 1'b0;
             class_out       <= 3'd0;
             conv1_start     <= 1'b0;
+            conv1_w_cache_load_start <= 1'b0;
+            conv1_cache_ch  <= 32'd0;
             conv2_start     <= 1'b0;
             fc_start        <= 1'b0;
             fc_started      <= 1'b0;
@@ -649,6 +822,7 @@ module qhar_tiny_int8_top_mc #(
             end
         end else begin
             conv1_start   <= 1'b0;
+            conv1_w_cache_load_start <= 1'b0;
             conv2_start   <= 1'b0;
             fc_start      <= 1'b0;
             conv1_relu_we <= 1'b0;
@@ -676,7 +850,7 @@ module qhar_tiny_int8_top_mc #(
 
             if (req_in_valid && !req_src_is_conv2) begin
                 conv1_req_in_count <= conv1_req_in_count + 32'd1;
-            end else if (state == S_CONV1_PREP) begin
+            end else if (conv1_count_reset) begin
                 conv1_req_in_count <= 32'd0;
             end
             if (req_in_valid && req_src_is_conv2) begin
@@ -690,7 +864,7 @@ module qhar_tiny_int8_top_mc #(
                 conv1_relu_wa <= req_tag_addr_s3[CONV1_RELU_AW-1:0];
                 conv1_relu_wd <= req_relu_y;
                 conv1_req_out_count <= conv1_req_out_count + 32'd1;
-            end else if (state == S_CONV1_PREP) begin
+            end else if (conv1_count_reset) begin
                 conv1_req_out_count <= 32'd0;
             end
 
@@ -728,6 +902,22 @@ module qhar_tiny_int8_top_mc #(
                     done         <= 1'b0;
                     output_valid <= 1'b0;
                     if (start) begin
+                        conv1_cache_ch <= 32'd0;
+                        if (CONV1_WEIGHT_CACHE) begin
+                            state <= S_CONV1_LOAD;
+                        end else begin
+                            state <= S_CONV1_PREP;
+                        end
+                    end
+                end
+
+                S_CONV1_LOAD: begin
+                    conv1_w_cache_load_start <= 1'b1;
+                    state <= S_CONV1_LOAD_WAIT;
+                end
+
+                S_CONV1_LOAD_WAIT: begin
+                    if (conv1_w_cache_load_done) begin
                         state <= S_CONV1_PREP;
                     end
                 end
@@ -744,7 +934,12 @@ module qhar_tiny_int8_top_mc #(
                 end
 
                 S_CONV1_DRAIN: begin
-                    if (conv1_out_last_fire) begin
+                    if (CONV1_WEIGHT_CACHE && (conv1_cache_ch != C1-1)) begin
+                        if (req_out_conv1_fire) begin
+                            conv1_cache_ch <= conv1_cache_ch + 32'd1;
+                            state <= S_CONV1_LOAD;
+                        end
+                    end else if (conv1_out_last_fire) begin
                         state <= S_CONV2_PREP;
                     end
                 end

@@ -9,9 +9,9 @@
 // defined, the package defaults to PERF, which matches the current Artix-7
 // 35T baseline and preserves bit-exact behavior with previous regressions.
 //
-//   QHAR_PROFILE_PERF      (default)  PAR_MAC=4, packed4 Conv1, 100 MHz target,  10 ms latency budget
-//   QHAR_PROFILE_COST                 PAR_MAC=2, packed2 Conv1,  80 MHz target,  40 ms latency budget
-//   QHAR_PROFILE_COST_MIN             PAR_MAC=1, unpacked     ,  60 MHz target, 100 ms latency budget
+//   QHAR_PROFILE_PERF      (default)  PAR_MAC=4, resident input/Conv1 weights, 100 MHz target,  10 ms latency budget
+//   QHAR_PROFILE_COST                 PAR_MAC=2, external input + cached Conv1 weights, 80 MHz target,  40 ms latency budget
+//   QHAR_PROFILE_COST_MIN             PAR_MAC=1, external input + cached Conv1 weights, 60 MHz target, 100 ms latency budget
 //
 // Selection examples:
 //   iverilog -g2012 -I rtl +define+QHAR_PROFILE_COST ...
@@ -68,6 +68,10 @@
   `define QHAR_DEFAULT_CONV2_ACC_WIDTH 22
   `define QHAR_DEFAULT_FC_ACC_WIDTH    22
   `define QHAR_DEFAULT_GAP_ACC_WIDTH   18
+  `define QHAR_DEFAULT_INPUT_ACT_LOCAL_SOURCE 0
+  `define QHAR_DEFAULT_CONV1_WEIGHT_CACHE 1
+  `define QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE 0
+  `define QHAR_DEFAULT_CONV2_WEIGHT_STYLE "distributed"
   `define QHAR_DEFAULT_FMAX_MHZ     60
   `define QHAR_LATENCY_BUDGET_NS    100000000
   `define QHAR_PROFILE_NAME         "COST_MIN"
@@ -79,6 +83,10 @@
   `define QHAR_DEFAULT_CONV2_ACC_WIDTH 22
   `define QHAR_DEFAULT_FC_ACC_WIDTH    22
   `define QHAR_DEFAULT_GAP_ACC_WIDTH   18
+  `define QHAR_DEFAULT_INPUT_ACT_LOCAL_SOURCE 0
+  `define QHAR_DEFAULT_CONV1_WEIGHT_CACHE 1
+  `define QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE 0
+  `define QHAR_DEFAULT_CONV2_WEIGHT_STYLE "distributed"
   `define QHAR_DEFAULT_FMAX_MHZ     80
   `define QHAR_LATENCY_BUDGET_NS    40000000
   `define QHAR_PROFILE_NAME         "COST"
@@ -90,6 +98,10 @@
   `define QHAR_DEFAULT_CONV2_ACC_WIDTH 32
   `define QHAR_DEFAULT_FC_ACC_WIDTH    32
   `define QHAR_DEFAULT_GAP_ACC_WIDTH   32
+  `define QHAR_DEFAULT_INPUT_ACT_LOCAL_SOURCE 1
+  `define QHAR_DEFAULT_CONV1_WEIGHT_CACHE 0
+  `define QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE 1
+  `define QHAR_DEFAULT_CONV2_WEIGHT_STYLE "block"
   `define QHAR_DEFAULT_FMAX_MHZ     100
   `define QHAR_LATENCY_BUDGET_NS    10000000
   `define QHAR_PROFILE_NAME         "PERF"

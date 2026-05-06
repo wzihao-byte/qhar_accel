@@ -10,12 +10,14 @@
 //
 // seed writes always target bank0. This lets the host load the first input
 // activation before inference starts, while later layers use the ping-pong
-// write port. Both banks are sized to the maximum activation depth needed by
-// the participating layers.
+// write port. The two banks can be sized independently so a small intermediate
+// activation does not consume the same BRAM footprint as the input tensor.
 
 module act_buf_pingpong #(
     parameter DATA_WIDTH = 8,
     parameter DEPTH      = 256,
+    parameter BANK0_DEPTH = DEPTH,
+    parameter BANK1_DEPTH = DEPTH,
     parameter ADDR_WIDTH = 8,
     parameter STYLE      = "block"
 ) (
@@ -58,7 +60,7 @@ module act_buf_pingpong #(
 
     bram_sp #(
         .DATA_WIDTH(DATA_WIDTH),
-        .DEPTH(DEPTH),
+        .DEPTH(BANK0_DEPTH),
         .ADDR_WIDTH(ADDR_WIDTH),
         .STYLE(STYLE)
     ) u_bank0 (
@@ -72,7 +74,7 @@ module act_buf_pingpong #(
 
     bram_sp #(
         .DATA_WIDTH(DATA_WIDTH),
-        .DEPTH(DEPTH),
+        .DEPTH(BANK1_DEPTH),
         .ADDR_WIDTH(ADDR_WIDTH),
         .STYLE(STYLE)
     ) u_bank1 (

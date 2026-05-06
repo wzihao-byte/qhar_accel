@@ -58,6 +58,7 @@ set rtl_files [list \
     [file join $rtl_dir "bram_sp.v"] \
     [file join $rtl_dir "act_buf_pingpong.v"] \
     [file join $rtl_dir "bram_sp_pack4_i8.v"] \
+    [file join $rtl_dir "conv1_weight_stream_cache.v"] \
     [file join $rtl_dir "mac_unit.v"] \
     [file join $rtl_dir "mac4_int8.v"] \
     [file join $rtl_dir "relu.v"] \
@@ -83,6 +84,9 @@ set rtl_files [list \
 ]
 
 puts "Reading RTL from $rtl_dir with PROFILE=$PROFILE"
+if {[llength [current_fileset -quiet]] > 0} {
+    set_property is_compile_unit_mode true [current_fileset]
+}
 set old_pwd [pwd]
 cd $rtl_dir
 read_verilog -sv -define $verilog_defines {*}$rtl_files
@@ -99,6 +103,7 @@ if {[llength [get_ports -quiet clk]] > 0} {
 }
 
 report_utilization -file [file join $report_dir "utilization.rpt"]
+report_utilization -hierarchical -file [file join $report_dir "utilization_hierarchical.rpt"]
 report_timing_summary -file [file join $report_dir "timing_summary.rpt"]
 set dcp_base $TOP
 if {![string match "*_synth" $dcp_base]} {

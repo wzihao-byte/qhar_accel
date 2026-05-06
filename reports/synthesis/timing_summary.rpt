@@ -1,11 +1,11 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Mon May  4 02:03:17 2026
+| Date         : Wed May  6 15:36:53 2026
 | Host         : DESKTOP-Q91GH89 running 64-bit major release  (build 9200)
 | Command      : report_timing_summary -file C:/Users/Howie/Desktop/qhar_accel/reports/synthesis/timing_summary.rpt
 | Design       : qhar_tiny_int8_top_mc_impl
-| Device       : 7a35t-cpg236
+| Device       : 7s25-csga225
 | Speed File   : -1  PRODUCTION 1.23 2018-06-13
 | Design State : Synthesized
 ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -29,11 +29,11 @@ Timing Summary Report
   Merge Timing Exceptions                    :  Yes
   Inter-SLR Compensation                     :  Conservative
 
-  Corner  Analyze    Analyze
-  Name    Max Paths  Min Paths
-  ------  ---------  ---------
-  Slow    Yes        Yes
-  Fast    Yes        Yes
+  Corner  Analyze    Analyze    
+  Name    Max Paths  Min Paths  
+  ------  ---------  ---------  
+  Slow    Yes        Yes        
+  Fast    Yes        Yes        
 
 
 ------------------------------------------------------------------------------------------------
@@ -53,8 +53,8 @@ Table of Contents
 2. checking constant_clock (0)
 3. checking pulse_width_clock (0)
 4. checking unconstrained_internal_endpoints (0)
-5. checking no_input_delay (8)
-6. checking no_output_delay (13)
+5. checking no_input_delay (26)
+6. checking no_output_delay (43)
 7. checking multiple_clock (0)
 8. checking generated_clocks (0)
 9. checking loops (0)
@@ -84,16 +84,16 @@ Table of Contents
  There are 0 pins that are not constrained for maximum delay due to constant clock.
 
 
-5. checking no_input_delay (8)
-------------------------------
- There are 8 input ports with no input delay specified. (HIGH)
+5. checking no_input_delay (26)
+-------------------------------
+ There are 26 input ports with no input delay specified. (HIGH)
 
  There are 0 input ports with no input delay but user has a false path constraint.
 
 
-6. checking no_output_delay (13)
+6. checking no_output_delay (43)
 --------------------------------
- There are 13 ports with no output delay specified. (HIGH)
+ There are 43 ports with no output delay specified. (HIGH)
 
  There are 0 ports with no output delay but user has a false path constraint
 
@@ -136,9 +136,9 @@ Table of Contents
 | ---------------------
 ------------------------------------------------------------------------------------------------
 
-    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints
-    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------
-     -5.727     -198.857                     54                15077        0.043        0.000                      0                15077        3.750        0.000                       0                  6744
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+     -2.399      -55.937                     25                16541        0.049        0.000                      0                16541        5.000        0.000                       0                  6623  
 
 
 Timing constraints are not met.
@@ -151,7 +151,7 @@ Timing constraints are not met.
 
 Clock  Waveform(ns)       Period(ns)      Frequency(MHz)
 -----  ------------       ----------      --------------
-clk    {0.000 5.000}      10.000          100.000
+clk    {0.000 6.250}      12.500          80.000          
 
 
 ------------------------------------------------------------------------------------------------
@@ -159,9 +159,9 @@ clk    {0.000 5.000}      10.000          100.000
 | -----------------
 ------------------------------------------------------------------------------------------------
 
-Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints
------             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------
-clk                -5.727     -198.857                     54                15077        0.043        0.000                      0                15077        3.750        0.000                       0                  6744
+Clock             WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+-----             -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+clk                -2.399      -55.937                     25                16541        0.049        0.000                      0                16541        5.000        0.000                       0                  6623  
 
 
 ------------------------------------------------------------------------------------------------
@@ -169,8 +169,8 @@ clk                -5.727     -198.857                     54                150
 | -----------------
 ------------------------------------------------------------------------------------------------
 
-From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints
-----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------
+From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
 
 
 ------------------------------------------------------------------------------------------------
@@ -178,8 +178,8 @@ From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS
 | -----------------------
 ------------------------------------------------------------------------------------------------
 
-Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints
-----------    ----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------
+Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints  
+----------    ----------    --------          -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------  
 
 
 ------------------------------------------------------------------------------------------------
@@ -192,27 +192,27 @@ Path Group    From Clock    To Clock          WNS(ns)      TNS(ns)  TNS Failing 
 From Clock:  clk
   To Clock:  clk
 
-Setup :           54  Failing Endpoints,  Worst Slack       -5.727ns,  Total Violation     -198.857ns
-Hold  :            0  Failing Endpoints,  Worst Slack        0.043ns,  Total Violation        0.000ns
-PW    :            0  Failing Endpoints,  Worst Slack        3.750ns,  Total Violation        0.000ns
+Setup :           25  Failing Endpoints,  Worst Slack       -2.399ns,  Total Violation      -55.937ns
+Hold  :            0  Failing Endpoints,  Worst Slack        0.049ns,  Total Violation        0.000ns
+PW    :            0  Failing Endpoints,  Worst Slack        5.000ns,  Total Violation        0.000ns
 ---------------------------------------------------------------------------------------------------
 
 
 Max Delay Paths
 --------------------------------------------------------------------------------------
-Slack (VIOLATED) :        -5.727ns  (required time - arrival time)
-  Source:                 core/u_conv1_engine/pipe_group_s1_reg[2]_rep/C
-                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@5.000ns period=10.000ns})
-  Destination:            core/u_conv1_engine/acc_reg[31]/D
-                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@5.000ns period=10.000ns})
+Slack (VIOLATED) :        -2.399ns  (required time - arrival time)
+  Source:                 core/g_conv1_engine_cache.u_conv1_engine/window_buf_reg[238][7]/C
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@6.250ns period=12.500ns})
+  Destination:            core/g_conv1_engine_cache.u_conv1_engine/acc_reg[22]/D
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@6.250ns period=12.500ns})
   Path Group:             clk
   Path Type:              Setup (Max at Slow Process Corner)
-  Requirement:            10.000ns  (clk rise@10.000ns - clk rise@0.000ns)
-  Data Path Delay:        15.575ns  (logic 9.090ns (58.361%)  route 6.485ns (41.639%))
-  Logic Levels:           20  (CARRY4=8 DSP48E1=1 LUT2=1 LUT3=2 LUT4=1 LUT5=2 LUT6=3 MUXF7=2)
+  Requirement:            12.500ns  (clk rise@12.500ns - clk rise@0.000ns)
+  Data Path Delay:        14.763ns  (logic 9.325ns (63.164%)  route 5.438ns (36.836%))
+  Logic Levels:           16  (CARRY4=6 DSP48E1=2 LUT5=2 LUT6=3 MUXF7=2 MUXF8=1)
   Clock Path Skew:        -0.145ns (DCD - SCD + CPR)
-    Destination Clock Delay (DCD):    2.079ns = ( 12.079 - 10.000 )
-    Source Clock Delay      (SCD):    2.402ns
+    Destination Clock Delay (DCD):    2.073ns = ( 14.573 - 12.500 ) 
+    Source Clock Delay      (SCD):    2.396ns
     Clock Pessimism Removal (CPR):    0.178ns
   Clock Uncertainty:      0.035ns  ((TSJ^2 + TIJ^2)^1/2 + DJ) / 2 + PE
     Total System Jitter     (TSJ):    0.071ns
@@ -222,85 +222,76 @@ Slack (VIOLATED) :        -5.727ns  (required time - arrival time)
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
-                         (clock clk rise edge)        0.000     0.000 r
+                         (clock clk rise edge)        0.000     0.000 r  
                                                       0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
-                         IBUF (Prop_ibuf_I_O)         0.923     0.923 r  clk_IBUF_inst/O
-                         net (fo=1, unplaced)         0.800     1.722    clk_IBUF
-                         BUFG (Prop_bufg_I_O)         0.096     1.818 r  clk_IBUF_BUFG_inst/O
-                         net (fo=6747, unplaced)      0.584     2.402    core/u_conv1_engine/clk_IBUF_BUFG
-                         FDRE                                         r  core/u_conv1_engine/pipe_group_s1_reg[2]_rep/C
+                         IBUF (Prop_ibuf_I_O)         0.916     0.916 r  clk_IBUF_inst/O
+                         net (fo=1, unplaced)         0.800     1.716    clk_IBUF
+                         BUFG (Prop_bufg_I_O)         0.096     1.812 r  clk_IBUF_BUFG_inst/O
+                         net (fo=6628, unplaced)      0.584     2.396    core/g_conv1_engine_cache.u_conv1_engine/clk_IBUF_BUFG
+                         FDRE                                         r  core/g_conv1_engine_cache.u_conv1_engine/window_buf_reg[238][7]/C
   -------------------------------------------------------------------    -------------------
-                         FDRE (Prop_fdre_C_Q)         0.456     2.858 f  core/u_conv1_engine/pipe_group_s1_reg[2]_rep/Q
-                         net (fo=113, unplaced)       0.844     3.702    core/u_conv1_engine/u_mac4/prod3_raw_i_12_0
-                         LUT3 (Prop_lut3_I0_O)        0.295     3.997 r  core/u_conv1_engine/u_mac4/prod3_raw_i_302/O
-                         net (fo=8, unplaced)         0.512     4.509    core/u_conv1_engine/u_mac4/prod3_raw_i_302_n_0
-                         MUXF7 (Prop_muxf7_S_O)       0.314     4.823 r  core/u_conv1_engine/u_mac4/prod3_raw_i_208/O
-                         net (fo=1, unplaced)         0.452     5.275    core/u_conv1_engine/u_mac4/prod3_raw_i_208_n_0
-                         LUT6 (Prop_lut6_I0_O)        0.298     5.573 r  core/u_conv1_engine/u_mac4/prod3_raw_i_99/O
-                         net (fo=1, unplaced)         0.449     6.022    core/u_conv1_engine/u_mac4/prod3_raw_i_99_n_0
-                         LUT5 (Prop_lut5_I2_O)        0.124     6.146 r  core/u_conv1_engine/u_mac4/prod3_raw_i_42/O
-                         net (fo=1, unplaced)         0.000     6.146    core/u_conv1_engine/u_mac4/prod3_raw_i_42_n_0
-                         MUXF7 (Prop_muxf7_I0_O)      0.241     6.387 r  core/u_conv1_engine/u_mac4/prod3_raw_i_14/O
-                         net (fo=1, unplaced)         0.452     6.839    core/u_conv1_engine/u_mac4/prod3_raw_i_14_n_0
-                         LUT6 (Prop_lut6_I5_O)        0.298     7.137 r  core/u_conv1_engine/u_mac4/prod3_raw_i_1/O
-                         net (fo=23, unplaced)        0.800     7.937    core/u_conv1_engine/u_mac4/act_pack_for_mac[31]
-                         DSP48E1 (Prop_dsp48e1_A[29]_P[2])
-                                                      3.841    11.778 r  core/u_conv1_engine/u_mac4/prod3_raw/P[2]
-                         net (fo=2, unplaced)         0.800    12.578    core/u_conv1_engine/u_mac4/prod3_raw__0[2]
-                         LUT6 (Prop_lut6_I4_O)        0.124    12.702 r  core/u_conv1_engine/u_mac4/acc[7]_i_23/O
-                         net (fo=2, unplaced)         0.460    13.162    core/u_conv1_engine/u_mac4/acc[7]_i_23_n_0
-                         LUT4 (Prop_lut4_I3_O)        0.119    13.281 r  core/u_conv1_engine/u_mac4/acc[7]_i_11/O
-                         net (fo=2, unplaced)         0.481    13.762    core/u_conv1_engine/u_mac4/acc[7]_i_11_n_0
-                         LUT5 (Prop_lut5_I4_O)        0.355    14.117 r  core/u_conv1_engine/u_mac4/acc[7]_i_15/O
-                         net (fo=1, unplaced)         0.000    14.117    core/u_conv1_engine/u_mac4/acc[7]_i_15_n_0
-                         CARRY4 (Prop_carry4_S[0]_CO[3])
-                                                      0.513    14.630 r  core/u_conv1_engine/u_mac4/acc_reg[7]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000    14.630    core/u_conv1_engine/u_mac4/acc_reg[7]_i_7_n_0
+                         FDRE (Prop_fdre_C_Q)         0.478     2.874 r  core/g_conv1_engine_cache.u_conv1_engine/window_buf_reg[238][7]/Q
+                         net (fo=1, unplaced)         0.965     3.839    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_289_4[7]
+                         LUT6 (Prop_lut6_I0_O)        0.295     4.134 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_625/O
+                         net (fo=1, unplaced)         0.000     4.134    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_625_n_0
+                         MUXF7 (Prop_muxf7_I1_O)      0.247     4.381 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_289/O
+                         net (fo=1, unplaced)         0.000     4.381    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_289_n_0
+                         MUXF8 (Prop_muxf8_I0_O)      0.098     4.479 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_120/O
+                         net (fo=1, unplaced)         0.717     5.196    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_120_n_0
+                         LUT6 (Prop_lut6_I0_O)        0.319     5.515 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_48/O
+                         net (fo=1, unplaced)         0.000     5.515    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_48_n_0
+                         MUXF7 (Prop_muxf7_I1_O)      0.247     5.762 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_18/O
+                         net (fo=1, unplaced)         0.452     6.214    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_18_n_0
+                         LUT6 (Prop_lut6_I1_O)        0.298     6.512 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_9/O
+                         net (fo=23, unplaced)        0.800     7.312    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw_i_9_n_0
+                         DSP48E1 (Prop_dsp48e1_A[29]_P[15])
+                                                      3.841    11.153 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw/P[15]
+                         net (fo=43, unplaced)        0.800    11.952    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/g_lane[0].prod_raw__0[15]
+                         DSP48E1 (Prop_dsp48e1_C[47]_P[1])
+                                                      1.820    13.772 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/mac_sum0/P[1]
+                         net (fo=1, unplaced)         0.800    14.572    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/mac_sum0_n_104
+                         LUT5 (Prop_lut5_I4_O)        0.124    14.696 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc[3]_i_5/O
+                         net (fo=1, unplaced)         0.000    14.696    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc[3]_i_5_n_0
+                         CARRY4 (Prop_carry4_S[1]_CO[3])
+                                                      0.533    15.229 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[3]_i_2/CO[3]
+                         net (fo=1, unplaced)         0.000    15.229    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[3]_i_2_n_0
                          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117    14.747 r  core/u_conv1_engine/u_mac4/acc_reg[11]_i_7/CO[3]
-                         net (fo=1, unplaced)         0.000    14.747    core/u_conv1_engine/u_mac4/acc_reg[11]_i_7_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331    15.078 r  core/u_conv1_engine/u_mac4/acc_reg[15]_i_7/O[3]
-                         net (fo=1, unplaced)         0.618    15.696    core/u_conv1_engine/u_mac4/acc_reg[15]_i_7_n_4
-                         LUT2 (Prop_lut2_I1_O)        0.307    16.003 r  core/u_conv1_engine/u_mac4/acc[15]_i_3/O
-                         net (fo=1, unplaced)         0.000    16.003    core/u_conv1_engine/u_mac4/acc[15]_i_3_n_0
-                         CARRY4 (Prop_carry4_S[3]_CO[3])
-                                                      0.376    16.379 r  core/u_conv1_engine/u_mac4/acc_reg[15]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000    16.379    core/u_conv1_engine/u_mac4/acc_reg[15]_i_2_n_0
+                                                      0.117    15.346 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[7]_i_2/CO[3]
+                         net (fo=1, unplaced)         0.000    15.346    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[7]_i_2_n_0
                          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117    16.496 r  core/u_conv1_engine/u_mac4/acc_reg[19]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000    16.496    core/u_conv1_engine/u_mac4/acc_reg[19]_i_2_n_0
+                                                      0.117    15.463 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[11]_i_2/CO[3]
+                         net (fo=1, unplaced)         0.000    15.463    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[11]_i_2_n_0
                          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117    16.613 r  core/u_conv1_engine/u_mac4/acc_reg[23]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000    16.613    core/u_conv1_engine/u_mac4/acc_reg[23]_i_2_n_0
+                                                      0.117    15.580 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[15]_i_2/CO[3]
+                         net (fo=1, unplaced)         0.000    15.580    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[15]_i_2_n_0
                          CARRY4 (Prop_carry4_CI_CO[3])
-                                                      0.117    16.730 r  core/u_conv1_engine/u_mac4/acc_reg[27]_i_2/CO[3]
-                         net (fo=1, unplaced)         0.000    16.730    core/u_conv1_engine/u_mac4/acc_reg[27]_i_2_n_0
-                         CARRY4 (Prop_carry4_CI_O[3])
-                                                      0.331    17.061 r  core/u_conv1_engine/u_mac4/acc_reg[31]_i_3/O[3]
-                         net (fo=1, unplaced)         0.618    17.679    core/u_conv1_engine/u_mac4/acc_reg[31]_i_3_n_4
-                         LUT3 (Prop_lut3_I0_O)        0.299    17.978 r  core/u_conv1_engine/u_mac4/acc[31]_i_2/O
-                         net (fo=1, unplaced)         0.000    17.978    core/u_conv1_engine/p_1_in[31]
-                         FDRE                                         r  core/u_conv1_engine/acc_reg[31]/D
+                                                      0.117    15.697 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[19]_i_2/CO[3]
+                         net (fo=1, unplaced)         0.000    15.697    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[19]_i_2_n_0
+                         CARRY4 (Prop_carry4_CI_O[2])
+                                                      0.256    15.953 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_reg[23]_i_2/O[2]
+                         net (fo=1, unplaced)         0.905    16.858    core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc_sum_ext[22]
+                         LUT5 (Prop_lut5_I2_O)        0.301    17.159 r  core/g_conv1_engine_cache.u_conv1_engine/u_mac4/acc[22]_i_1/O
+                         net (fo=1, unplaced)         0.000    17.159    core/g_conv1_engine_cache.u_conv1_engine/u_mac4_n_2
+                         FDRE                                         r  core/g_conv1_engine_cache.u_conv1_engine/acc_reg[22]/D
   -------------------------------------------------------------------    -------------------
 
-                         (clock clk rise edge)       10.000    10.000 r
-                                                      0.000    10.000 r  clk (IN)
-                         net (fo=0)                   0.000    10.000    clk
-                         IBUF (Prop_ibuf_I_O)         0.789    10.789 r  clk_IBUF_inst/O
-                         net (fo=1, unplaced)         0.760    11.549    clk_IBUF
-                         BUFG (Prop_bufg_I_O)         0.091    11.640 r  clk_IBUF_BUFG_inst/O
-                         net (fo=6747, unplaced)      0.439    12.079    core/u_conv1_engine/clk_IBUF_BUFG
-                         FDRE                                         r  core/u_conv1_engine/acc_reg[31]/C
-                         clock pessimism              0.178    12.257
-                         clock uncertainty           -0.035    12.222
-                         FDRE (Setup_fdre_C_D)        0.029    12.251    core/u_conv1_engine/acc_reg[31]
+                         (clock clk rise edge)       12.500    12.500 r  
+                                                      0.000    12.500 r  clk (IN)
+                         net (fo=0)                   0.000    12.500    clk
+                         IBUF (Prop_ibuf_I_O)         0.783    13.283 r  clk_IBUF_inst/O
+                         net (fo=1, unplaced)         0.760    14.043    clk_IBUF
+                         BUFG (Prop_bufg_I_O)         0.091    14.134 r  clk_IBUF_BUFG_inst/O
+                         net (fo=6628, unplaced)      0.439    14.573    core/g_conv1_engine_cache.u_conv1_engine/clk_IBUF_BUFG
+                         FDRE                                         r  core/g_conv1_engine_cache.u_conv1_engine/acc_reg[22]/C
+                         clock pessimism              0.178    14.751    
+                         clock uncertainty           -0.035    14.716    
+                         FDRE (Setup_fdre_C_D)        0.044    14.760    core/g_conv1_engine_cache.u_conv1_engine/acc_reg[22]
   -------------------------------------------------------------------
-                         required time                         12.251
-                         arrival time                         -17.978
+                         required time                         14.760    
+                         arrival time                         -17.159    
   -------------------------------------------------------------------
-                         slack                                 -5.727
+                         slack                                 -2.399    
 
 
 
@@ -308,53 +299,53 @@ Slack (VIOLATED) :        -5.727ns  (required time - arrival time)
 
 Min Delay Paths
 --------------------------------------------------------------------------------------
-Slack (MET) :             0.043ns  (arrival time - required time)
+Slack (MET) :             0.049ns  (arrival time - required time)
   Source:                 core/u_fc_engine/out_wr_data_reg[0]/C
-                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@5.000ns period=10.000ns})
+                            (rising edge-triggered cell FDRE clocked by clk  {rise@0.000ns fall@6.250ns period=12.500ns})
   Destination:            core/u_fc_acc_bram/mem_reg_0_7_0_5/RAMA/I
-                            (rising edge-triggered cell RAMD32 clocked by clk  {rise@0.000ns fall@5.000ns period=10.000ns})
+                            (rising edge-triggered cell RAMD32 clocked by clk  {rise@0.000ns fall@6.250ns period=12.500ns})
   Path Group:             clk
   Path Type:              Hold (Min at Fast Process Corner)
   Requirement:            0.000ns  (clk rise@0.000ns - clk rise@0.000ns)
-  Data Path Delay:        0.282ns  (logic 0.141ns (50.038%)  route 0.141ns (49.962%))
-  Logic Levels:           0
+  Data Path Delay:        0.288ns  (logic 0.147ns (51.079%)  route 0.141ns (48.921%))
+  Logic Levels:           0  
   Clock Path Skew:        0.145ns (DCD - SCD - CPR)
-    Destination Clock Delay (DCD):    0.983ns
-    Source Clock Delay      (SCD):    0.629ns
+    Destination Clock Delay (DCD):    0.977ns
+    Source Clock Delay      (SCD):    0.623ns
     Clock Pessimism Removal (CPR):    0.209ns
 
     Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
   -------------------------------------------------------------------    -------------------
-                         (clock clk rise edge)        0.000     0.000 r
+                         (clock clk rise edge)        0.000     0.000 r  
                                                       0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
-                         IBUF (Prop_ibuf_I_O)         0.152     0.152 r  clk_IBUF_inst/O
-                         net (fo=1, unplaced)         0.337     0.489    clk_IBUF
-                         BUFG (Prop_bufg_I_O)         0.026     0.515 r  clk_IBUF_BUFG_inst/O
-                         net (fo=6747, unplaced)      0.114     0.629    core/u_fc_engine/clk_IBUF_BUFG
+                         IBUF (Prop_ibuf_I_O)         0.146     0.146 r  clk_IBUF_inst/O
+                         net (fo=1, unplaced)         0.337     0.483    clk_IBUF
+                         BUFG (Prop_bufg_I_O)         0.026     0.509 r  clk_IBUF_BUFG_inst/O
+                         net (fo=6628, unplaced)      0.114     0.623    core/u_fc_engine/clk_IBUF_BUFG
                          FDRE                                         r  core/u_fc_engine/out_wr_data_reg[0]/C
   -------------------------------------------------------------------    -------------------
-                         FDRE (Prop_fdre_C_Q)         0.141     0.770 r  core/u_fc_engine/out_wr_data_reg[0]/Q
+                         FDRE (Prop_fdre_C_Q)         0.147     0.770 r  core/u_fc_engine/out_wr_data_reg[0]/Q
                          net (fo=1, unplaced)         0.141     0.911    core/u_fc_acc_bram/mem_reg_0_7_0_5/DIA0
                          RAMD32                                       r  core/u_fc_acc_bram/mem_reg_0_7_0_5/RAMA/I
   -------------------------------------------------------------------    -------------------
 
-                         (clock clk rise edge)        0.000     0.000 r
+                         (clock clk rise edge)        0.000     0.000 r  
                                                       0.000     0.000 r  clk (IN)
                          net (fo=0)                   0.000     0.000    clk
-                         IBUF (Prop_ibuf_I_O)         0.340     0.340 r  clk_IBUF_inst/O
-                         net (fo=1, unplaced)         0.355     0.695    clk_IBUF
-                         BUFG (Prop_bufg_I_O)         0.029     0.724 r  clk_IBUF_BUFG_inst/O
-                         net (fo=6747, unplaced)      0.259     0.983    core/u_fc_acc_bram/mem_reg_0_7_0_5/WCLK
+                         IBUF (Prop_ibuf_I_O)         0.334     0.334 r  clk_IBUF_inst/O
+                         net (fo=1, unplaced)         0.355     0.689    clk_IBUF
+                         BUFG (Prop_bufg_I_O)         0.029     0.718 r  clk_IBUF_BUFG_inst/O
+                         net (fo=6628, unplaced)      0.259     0.977    core/u_fc_acc_bram/mem_reg_0_7_0_5/WCLK
                          RAMD32                                       r  core/u_fc_acc_bram/mem_reg_0_7_0_5/RAMA/CLK
-                         clock pessimism             -0.209     0.774
+                         clock pessimism             -0.209     0.768    
                          RAMD32 (Hold_ramd32_CLK_I)
-                                                      0.094     0.868    core/u_fc_acc_bram/mem_reg_0_7_0_5/RAMA
+                                                      0.094     0.862    core/u_fc_acc_bram/mem_reg_0_7_0_5/RAMA
   -------------------------------------------------------------------
-                         required time                         -0.868
-                         arrival time                           0.911
+                         required time                         -0.862    
+                         arrival time                           0.911    
   -------------------------------------------------------------------
-                         slack                                  0.043
+                         slack                                  0.049    
 
 
 
@@ -363,11 +354,14 @@ Slack (MET) :             0.043ns  (arrival time - required time)
 Pulse Width Checks
 --------------------------------------------------------------------------------------
 Clock Name:         clk
-Waveform(ns):       { 0.000 5.000 }
-Period(ns):         10.000
+Waveform(ns):       { 0.000 6.250 }
+Period(ns):         12.500
 Sources:            { clk }
 
 Check Type        Corner  Lib Pin      Reference Pin  Required(ns)  Actual(ns)  Slack(ns)  Location  Pin
-Min Period        n/a     DSP48E1/CLK  n/a            3.884         10.000      6.116                core/u_conv1_engine/act_rd_addr_reg/CLK
-Low Pulse Width   Slow    RAMD32/CLK   n/a            1.250         5.000       3.750                core/u_conv1_b_bram/mem_reg_0_15_0_5/RAMA/CLK
-High Pulse Width  Slow    RAMD32/CLK   n/a            1.250         5.000       3.750                core/u_conv1_b_bram/mem_reg_0_15_0_5/RAMA/CLK
+Min Period        n/a     DSP48E1/CLK  n/a            3.884         12.500      8.616                core/conv1_stream_addr_reg/CLK
+Low Pulse Width   Slow    RAMD64E/CLK  n/a            1.250         6.250       5.000                core/g_conv1_w_cache.u_conv1_w_stream_cache/g_stream_source.cache_mem_reg_0_63_0_2/RAMA/CLK
+High Pulse Width  Slow    RAMD64E/CLK  n/a            1.250         6.250       5.000                core/g_conv1_w_cache.u_conv1_w_stream_cache/g_stream_source.cache_mem_reg_0_63_0_2/RAMA/CLK
+
+
+
