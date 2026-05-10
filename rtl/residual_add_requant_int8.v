@@ -8,13 +8,16 @@
 //   y = sat_int8(((left  * left_multiplier)  >>> left_shift) +
 //                ((right * right_multiplier) >>> right_shift))
 //
+// With ROUND != 0, each branch adds 2^(shift-1) before its arithmetic shift.
+//
 // This is the hardware boundary needed by the HWTcnCSI block1 residual path,
 // where the pointwise branch and the stem branch can have different activation
 // scales after PTQ.
 
 module residual_add_requant_int8 #(
     parameter DATA_WIDTH = `INT8_WIDTH,
-    parameter ACC_WIDTH  = `INT32_WIDTH
+    parameter ACC_WIDTH  = `INT32_WIDTH,
+    parameter ROUND      = 0
 ) (
     input  wire signed [DATA_WIDTH-1:0] left_in,
     input  wire signed [DATA_WIDTH-1:0] right_in,
@@ -42,8 +45,8 @@ module residual_add_requant_int8 #(
 
     assign left_scaled = left_ext * left_multiplier;
     assign right_scaled = right_ext * right_multiplier;
-    assign left_shifted = left_scaled >>> left_shift;
-    assign right_shifted = right_scaled >>> right_shift;
+    assign left_shifted = (left_scaled + requant_rounding_offset(left_shift)) >>> left_shift;
+    assign right_shifted = (right_scaled + requant_rounding_offset(right_shift)) >>> right_shift;
     assign sum_shifted =
         {left_shifted[(2*ACC_WIDTH)-1], left_shifted} +
         {right_shifted[(2*ACC_WIDTH)-1], right_shifted};
@@ -57,5 +60,17 @@ module residual_add_requant_int8 #(
             y_out = sum_shifted[DATA_WIDTH-1:0];
         end
     end
+
+    function automatic signed [(2*ACC_WIDTH)-1:0] requant_rounding_offset;
+        input [7:0] shift_value;
+        begin
+            if ((ROUND != 0) && (shift_value != 8'd0)) begin
+                requant_rounding_offset =
+                    $signed({{((2*ACC_WIDTH)-1){1'b0}}, 1'b1}) <<< (shift_value - 8'd1);
+            end else begin
+                requant_rounding_offset = {(2*ACC_WIDTH){1'b0}};
+            end
+        end
+    endfunction
 
 endmodule

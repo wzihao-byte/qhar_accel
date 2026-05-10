@@ -59,6 +59,15 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--num_samples", type=int, default=8, help="Number of test samples.")
     parser.add_argument(
+        "--requant_mode",
+        choices=["float", "hardware", "hardware_round"],
+        default=None,
+        help=(
+            "Golden requantization mode for exported vectors. Defaults to 'hardware' "
+            "for HWTcnCSI and 'float' for TinyCSIConvNet."
+        ),
+    )
+    parser.add_argument(
         "--tiny_rtl_demo",
         action="store_true",
         help="Export a tiny deterministic Conv1D/GAP/FC vector set for RTL simulation.",
@@ -141,7 +150,10 @@ def main() -> None:
         )
 
     quant_params = load_json(quant_dir / "quant_params.json")
-    requant_mode = "hardware" if model_name == "hw_tcn_csi" else "float"
+    default_requant_mode = "hardware" if model_name == "hw_tcn_csi" else "float"
+    requant_mode = str(args.requant_mode) if args.requant_mode else default_requant_mode
+    if model_name != "hw_tcn_csi" and requant_mode != "float":
+        raise ValueError("--requant_mode hardware/hardware_round is only supported for HWTcnCSI exports.")
     golden = build_int8_golden(config, quant_dir, requant_mode=requant_mode)
     vector_exports = vector_exports_for_config(config)
     model_array_files = export_quant_text_files(

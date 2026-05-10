@@ -1,29 +1,29 @@
 {
   "parsed": {
-    "BRAM": "11.5",
-    "DSP": "15",
-    "FF": "6461",
-    "LUT": "4224",
-    "WNS": -5.727,
-    "estimated_fmax_mhz": 63.585,
-    "target_clock_period_ns": 10.0
+    "BRAM": "1",
+    "DSP": "12",
+    "FF": "6021",
+    "LUT": "4350",
+    "WNS": -2.399,
+    "estimated_fmax_mhz": 67.119,
+    "target_clock_period_ns": 12.5
   },
   "report_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis",
   "row": {
-    "BRAM": "11.5",
-    "DSP": "15",
-    "FF": "6461",
-    "LUT": "4224",
-    "WNS": -5.727,
-    "estimated_fmax_mhz": 63.585,
+    "BRAM": "1",
+    "DSP": "12",
+    "FF": "6021",
+    "LUT": "4350",
+    "WNS": -2.399,
+    "estimated_fmax_mhz": 67.119,
     "status": "ok",
-    "target_clock_period_ns": 10.0,
-    "top": "qhar_tiny_int8_top_mc_impl"
+    "target_clock_period_ns": 12.5,
+    "top": "hw_tcn_csi_top_mc_synth_smoke"
   },
   "status": "ok",
   "timing_present": true,
   "timing_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\timing_summary.rpt",
-  "top": "qhar_tiny_int8_top_mc_impl",
+  "top": "hw_tcn_csi_top_mc_synth_smoke",
   "utilization_present": true,
   "utilization_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\utilization.rpt"
 }

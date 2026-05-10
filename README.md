@@ -46,6 +46,11 @@ and focuses the evidence package on fixed-point golden matching, RTL
 simulation, Vivado synthesis reports, and clear customer integration
 boundaries.
 
+The commercial-readiness roadmap is tracked in
+`docs/commercial_ip_roadmap.md`. Treat that file as the persistent plan for
+closing the gap from research RTL evidence to a company-evaluable edge-AI IP
+package.
+
 ## 3. Workflow
 
 The pipeline is linear: dataset preparation, FP32 training, INT8

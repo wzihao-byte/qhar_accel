@@ -76,6 +76,11 @@ set rtl_files [list \
     [file join $rtl_dir "conv1d_engine_mc_pack4_lb.v"] \
     [file join $rtl_dir "depthwise_conv1d.v"] \
     [file join $rtl_dir "pointwise_conv1d.v"] \
+    [file join $rtl_dir "depthwise_conv1d_engine_mc.v"] \
+    [file join $rtl_dir "pointwise_conv1d_engine_mc.v"] \
+    [file join $rtl_dir "hw_tcn_csi_top_mc.v"] \
+    [file join $rtl_dir "hw_tcn_csi_top_mc_synth.v"] \
+    [file join $rtl_dir "hw_tcn_csi_top_mc_synth_smoke.v"] \
     [file join $rtl_dir "qhar_top.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top_synth.v"] \

@@ -9,6 +9,7 @@ module tb_residual_add_requant_int8;
     reg [7:0] left_shift;
     reg [7:0] right_shift;
     wire signed [7:0] y_out;
+    wire signed [7:0] y_out_round;
 
     integer errors;
 
@@ -20,6 +21,18 @@ module tb_residual_add_requant_int8;
         .right_multiplier(right_multiplier),
         .right_shift(right_shift),
         .y_out(y_out)
+    );
+
+    residual_add_requant_int8 #(
+        .ROUND(1)
+    ) dut_round (
+        .left_in(left_in),
+        .right_in(right_in),
+        .left_multiplier(left_multiplier),
+        .left_shift(left_shift),
+        .right_multiplier(right_multiplier),
+        .right_shift(right_shift),
+        .y_out(y_out_round)
     );
 
     task check;
@@ -57,6 +70,8 @@ module tb_residual_add_requant_int8;
         check(-8'sd100, 32'sd1, 8'd0, -8'sd60, 32'sd1, 8'd0, -8'sd128);
         check(8'sd64, 32'sd1, 8'd1, 8'sd8, 32'sd3, 8'd1, 8'sd44);
         check(-8'sd5, 32'sd3, 8'd1, 8'sd2, 32'sd1, 8'd0, -8'sd6);
+        check_round(8'sd1, 32'sd1, 8'd1, 8'sd1, 32'sd1, 8'd1, 8'sd2);
+        check_round(-8'sd3, 32'sd1, 8'd1, 8'sd0, 32'sd1, 8'd0, -8'sd1);
 
         if (errors == 0) begin
             $display("tb_residual_add_requant_int8 PASS");
@@ -65,5 +80,31 @@ module tb_residual_add_requant_int8;
         end
         $finish;
     end
+
+    task check_round;
+        input signed [7:0] l;
+        input signed [31:0] lm;
+        input [7:0] ls;
+        input signed [7:0] r;
+        input signed [31:0] rm;
+        input [7:0] rs;
+        input signed [7:0] expected;
+        begin
+            left_in = l;
+            left_multiplier = lm;
+            left_shift = ls;
+            right_in = r;
+            right_multiplier = rm;
+            right_shift = rs;
+            #1;
+            if (y_out_round !== expected) begin
+                $display(
+                    "FAIL tb_residual_add_requant_int8 round left=%0d right=%0d expected=%0d actual=%0d",
+                    l, r, expected, y_out_round
+                );
+                errors = errors + 1;
+            end
+        end
+    endtask
 
 endmodule

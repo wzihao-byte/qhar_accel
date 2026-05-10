@@ -44,7 +44,8 @@ module qhar_tiny_int8_top_mc #(
     parameter CONV1_WEIGHT_CACHE = `QHAR_DEFAULT_CONV1_WEIGHT_CACHE,
     parameter CONV1_WEIGHT_LOCAL_SOURCE = `QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE,
     parameter CONV2_WEIGHT_STYLE = `QHAR_DEFAULT_CONV2_WEIGHT_STYLE,
-    parameter CFG_ADDR_WIDTH = 16
+    parameter CFG_ADDR_WIDTH = 16,
+    parameter REQUANT_ROUND = 0
 ) (
     input  wire                              clk,
     input  wire                              rst,
@@ -672,7 +673,8 @@ module qhar_tiny_int8_top_mc #(
 
     requantize_pipe #(
         .ACC_WIDTH(ACC_WIDTH),
-        .DATA_WIDTH(DATA_WIDTH)
+        .DATA_WIDTH(DATA_WIDTH),
+        .ROUND(REQUANT_ROUND)
     ) u_requant_pipe (
         .clk(clk),
         .rst(rst),

@@ -73,6 +73,24 @@ Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine.vvp") (Join-Path $LogDir 
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc.vvp"), "rtl\bram_sp.v", "rtl\conv1d_engine_mc.v", "tb\verilog\tb_conv1d_engine_mc.v") (Join-Path $LogDir "tb_conv1d_engine_mc_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_sim.log")
 
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_depthwise_conv1d_engine_mc.vvp"), "rtl\bram_sp.v", "rtl\depthwise_conv1d_engine_mc.v", "tb\verilog\tb_depthwise_conv1d_engine_mc.v") (Join-Path $LogDir "tb_depthwise_conv1d_engine_mc_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_depthwise_conv1d_engine_mc.vvp") (Join-Path $LogDir "tb_depthwise_conv1d_engine_mc_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_pointwise_conv1d_engine_mc.vvp"), "rtl\bram_sp.v", "rtl\conv1d_engine_mc.v", "rtl\pointwise_conv1d_engine_mc.v", "tb\verilog\tb_pointwise_conv1d_engine_mc.v") (Join-Path $LogDir "tb_pointwise_conv1d_engine_mc_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_pointwise_conv1d_engine_mc.vvp") (Join-Path $LogDir "tb_pointwise_conv1d_engine_mc_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_hw_tcn_csi_block1.vvp"), "rtl\bram_sp.v", "rtl\conv1d_engine_mc.v", "rtl\depthwise_conv1d_engine_mc.v", "rtl\pointwise_conv1d_engine_mc.v", "rtl\requantize.v", "rtl\residual_add_requant_int8.v", "tb\verilog\tb_hw_tcn_csi_block.v") (Join-Path $LogDir "tb_hw_tcn_csi_block1_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_hw_tcn_csi_block1.vvp") (Join-Path $LogDir "tb_hw_tcn_csi_block1_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-DQHAR_TB_BLOCK2", "-o", (Join-Path $BuildDir "tb_hw_tcn_csi_block2.vvp"), "rtl\bram_sp.v", "rtl\conv1d_engine_mc.v", "rtl\depthwise_conv1d_engine_mc.v", "rtl\pointwise_conv1d_engine_mc.v", "rtl\requantize.v", "rtl\residual_add_requant_int8.v", "tb\verilog\tb_hw_tcn_csi_block.v") (Join-Path $LogDir "tb_hw_tcn_csi_block2_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_hw_tcn_csi_block2.vvp") (Join-Path $LogDir "tb_hw_tcn_csi_block2_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-DQHAR_TB_BLOCK3", "-o", (Join-Path $BuildDir "tb_hw_tcn_csi_block3.vvp"), "rtl\bram_sp.v", "rtl\conv1d_engine_mc.v", "rtl\depthwise_conv1d_engine_mc.v", "rtl\pointwise_conv1d_engine_mc.v", "rtl\requantize.v", "rtl\residual_add_requant_int8.v", "tb\verilog\tb_hw_tcn_csi_block.v") (Join-Path $LogDir "tb_hw_tcn_csi_block3_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_hw_tcn_csi_block3.vvp") (Join-Path $LogDir "tb_hw_tcn_csi_block3_sim.log")
+
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_hw_tcn_csi_top_mc.vvp"), "rtl\hw_tcn_csi_top_mc.v", "tb\verilog\tb_hw_tcn_csi_top_mc.v") (Join-Path $LogDir "tb_hw_tcn_csi_top_mc_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_hw_tcn_csi_top_mc.vvp") (Join-Path $LogDir "tb_hw_tcn_csi_top_mc_sim.log")
+
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4.vvp"), "rtl\bram_sp.v", "rtl\mac4_int8.v", "rtl\conv1d_engine_mc_pack4.v", "tb\verilog\tb_conv1d_engine_mc_pack4.v") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_conv1d_engine_mc_pack4.vvp") (Join-Path $LogDir "tb_conv1d_engine_mc_pack4_sim.log")
 

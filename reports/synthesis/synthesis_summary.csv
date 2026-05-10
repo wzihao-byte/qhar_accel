@@ -1,2 +1,2 @@
 top,LUT,FF,DSP,BRAM,WNS,target_clock_period_ns,estimated_fmax_mhz,status
-qhar_tiny_int8_top_mc_impl,4224,6461,15,11.5,-5.727,10.0,63.585,ok
+hw_tcn_csi_top_mc_synth_smoke,4350,6021,12,1,-2.399,12.5,67.119,ok

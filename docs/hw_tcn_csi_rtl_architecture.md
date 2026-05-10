@@ -153,10 +153,10 @@ synthesis wrapper.
 | `conv1d_engine_mc_pack4_lb` | exists | Candidate stem engine with packed MAC lanes |
 | `depthwise_conv1d` | exists, unit-test style | Correctness reference for dilated depthwise Conv1D |
 | `pointwise_conv1d` | exists, unit-test style | Correctness reference for 1x1 Conv1D |
-| `depthwise_conv1d_engine_mc` | needed | BRAM-port multi-cycle dilated depthwise engine |
-| `pointwise_conv1d_engine_mc` | needed | BRAM-port multi-cycle 1x1 channel mixer |
-| `hw_tcn_csi_top_mc` | needed | Full HWTcnCSI inference controller |
-| `hw_tcn_csi_top_mc_synth` | needed | Observable Vivado synthesis wrapper |
+| `depthwise_conv1d_engine_mc` | exists | BRAM-port multi-cycle dilated depthwise engine |
+| `pointwise_conv1d_engine_mc` | exists | BRAM-port multi-cycle 1x1 channel mixer |
+| `hw_tcn_csi_top_mc` | functional first cut | Runtime-loadable full HWTcnCSI top for end-to-end golden-vector closure |
+| `hw_tcn_csi_top_mc_synth` | first wrapper exists | Observable synthesis entry for the functional top |
 
 The unit-test-style `depthwise_conv1d` and `pointwise_conv1d` modules should
 remain as arithmetic references. The synthesis path should use BRAM-port
@@ -251,17 +251,19 @@ banked reads.
 
 3. Block integration checks
    - stem Conv1D + requant/ReLU against exported vectors
-   - block1 depthwise + pointwise + residual/ReLU against exported vectors
-   - block2/block3 depthwise-pointwise pairs against exported vectors
+   - done: block1 depthwise + pointwise + residual/ReLU against exported vectors
+   - done: block2/block3 depthwise-pointwise pairs against exported vectors
    - GAP + FC + argmax against exported vectors
 
 4. Full top simulation
-   - one tiny deterministic HWTcnCSI-shaped test for fast CI-style regression
-   - one or more UT-HAR sample vectors for evidence
-   - mismatch counters per layer boundary
+   - done: runtime-loadable functional `hw_tcn_csi_top_mc`
+   - done: four UT-HAR sample vectors with exact INT8 logit/class match
+   - next: replace behavioral full-top internals with sequenced BRAM engines
 
 5. Vivado evidence
-   - synthesize `hw_tcn_csi_top_mc_synth`
+   - first wrapper exists: `hw_tcn_csi_top_mc_synth`
+   - synthesis probe done: behavioral full-top internals expand to an impractical netlist
+   - next: replace internals with a sequenced BRAM-engine controller
    - report LUT, FF, DSP, BRAM, WNS/TNS, estimated cycle count
    - run at least two profiles: COST and PERF
 
@@ -286,8 +288,12 @@ The immediate engineering sequence is:
 
 1. Add HWTcnCSI-specific vector/weight export for all layers. Done:
    `scripts/run_export_hw_tcn_vectors.ps1` writes `tb/vectors/hw_tcn_csi`.
-2. Add HWTcnCSI integer M/S mode. Done: `python.golden_int8 --requant_mode hardware`.
-3. Implement BRAM-port `depthwise_conv1d_engine_mc`.
-4. Implement BRAM-port `pointwise_conv1d_engine_mc`.
-5. Build `hw_tcn_csi_block1_tb` for depthwise, pointwise, residual, and ReLU.
-6. Assemble `hw_tcn_csi_top_mc` once each block has layer-boundary evidence.
+2. Add HWTcnCSI integer M/S mode. Done:
+   `python.golden_int8 --requant_mode hardware_round`.
+3. Implement BRAM-port `depthwise_conv1d_engine_mc`. Done.
+4. Implement BRAM-port `pointwise_conv1d_engine_mc`. Done.
+5. Build HWTcnCSI block-level tests for block1, block2, and block3. Done:
+   `tb_hw_tcn_csi_block.v` reports zero mismatches for all four exported samples.
+6. Assemble `hw_tcn_csi_top_mc`. First functional closure done:
+   `tb_hw_tcn_csi_top_mc.v` passes four exported samples. Next cut is the
+   synthesis-oriented controller using the verified BRAM engines.

@@ -47,11 +47,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--requant_mode",
-        choices=["float", "hardware"],
+        choices=["float", "hardware", "hardware_round"],
         default="float",
         help=(
             "HWTcnCSI requantization mode. 'float' preserves the original PTQ "
-            "reference; 'hardware' uses exported integer M/S arithmetic."
+            "reference; 'hardware' uses exported integer M/S arithmetic; "
+            "'hardware_round' adds 2^(S-1) before the arithmetic right shift."
         ),
     )
     return parser.parse_args()
@@ -237,7 +238,8 @@ class Int8HWTcnCSIGolden:
 
     ``requant_mode='float'`` preserves the original PTQ reference policy.
     ``requant_mode='hardware'`` uses exported integer M/S values so RTL vectors
-    are bit-exact against arithmetic-right-shift hardware.
+    are bit-exact against arithmetic-right-shift hardware. ``hardware_round``
+    uses the same M/S values with a pre-shift rounding offset.
     """
 
     def __init__(self, quant_dir: str | Path, requant_mode: str = "float") -> None:
@@ -251,7 +253,7 @@ class Int8HWTcnCSIGolden:
         }
         self.requant = self.quant_params["requantization"]
         self.time_steps = int(self.quant_params["layers"]["gap"]["time_steps"])
-        if requant_mode not in {"float", "hardware"}:
+        if requant_mode not in {"float", "hardware", "hardware_round"}:
             raise ValueError(f"Unsupported HWTcnCSI requant_mode '{requant_mode}'.")
         self.requant_mode = requant_mode
 
@@ -281,7 +283,7 @@ class Int8HWTcnCSIGolden:
             input_activation="block1_dw",
             output_activation="block1_pw",
         ).to(torch.int32)
-        if self.requant_mode == "hardware":
+        if self.requant_mode in {"hardware", "hardware_round"}:
             block1_residual_q = residual_add_int8_with_multiplier_shift(
                 block1_pw_q,
                 int(self.requant["block1_pw_to_block1_residual"]["M"]),
@@ -289,6 +291,7 @@ class Int8HWTcnCSIGolden:
                 stem_relu_q,
                 int(self.requant["stem_to_block1_residual"]["M"]),
                 int(self.requant["stem_to_block1_residual"]["S"]),
+                rounding=self.requant_mode == "hardware_round",
             )
         else:
             block1_residual_q = residual_add_int8(
@@ -424,7 +427,7 @@ class Int8HWTcnCSIGolden:
         requant_key: str,
         real_multiplier: float,
     ) -> torch.Tensor:
-        if self.requant_mode == "hardware":
+        if self.requant_mode in {"hardware", "hardware_round"}:
             return self._requant_by_key(x, requant_key)
         return requantize_int32_to_int8(x, real_multiplier)
 
@@ -434,6 +437,7 @@ class Int8HWTcnCSIGolden:
             x,
             int(params["M"]),
             int(params["S"]),
+            rounding=self.requant_mode == "hardware_round",
         )
 
 
@@ -597,14 +601,19 @@ def residual_add_int8_with_multiplier_shift(
     right: torch.Tensor,
     right_multiplier: int,
     right_shift: int,
+    rounding: bool = False,
 ) -> torch.Tensor:
     """Hardware-style residual add without per-branch saturation."""
 
     left_scaled = left.to(torch.int64) * int(left_multiplier)
     right_scaled = right.to(torch.int64) * int(right_multiplier)
     if int(left_shift) > 0:
+        if rounding:
+            left_scaled = left_scaled + (1 << (int(left_shift) - 1))
         left_scaled = left_scaled >> int(left_shift)
     if int(right_shift) > 0:
+        if rounding:
+            right_scaled = right_scaled + (1 << (int(right_shift) - 1))
         right_scaled = right_scaled >> int(right_shift)
     return torch.clamp(left_scaled + right_scaled, -128, 127).to(torch.int8)
 
@@ -618,16 +627,20 @@ def requantize_int32_to_int8_with_multiplier_shift(
     x: torch.Tensor,
     integer_multiplier: int,
     right_shift: int,
+    rounding: bool = False,
 ) -> torch.Tensor:
     """Hardware-style requantization hook for later RTL alignment.
 
     The current Python golden path keeps floating-point requantization as the
     correctness reference. This helper mirrors the planned RTL path:
-    ``clip((acc_int32 * M) >> S)``.
+    ``clip((acc_int32 * M) >> S)``. With ``rounding=True`` it mirrors the
+    rounded RTL option ``clip(((acc_int32 * M) + 2^(S-1)) >> S)``.
     """
 
     product = x.to(torch.int64) * int(integer_multiplier)
     if right_shift > 0:
+        if rounding:
+            product = product + (1 << (int(right_shift) - 1))
         shifted = product >> int(right_shift)
     else:
         shifted = product

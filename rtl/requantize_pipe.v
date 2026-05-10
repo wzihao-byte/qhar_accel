@@ -7,13 +7,18 @@
 //
 //   y_int8 = sat_int8((acc_int32 * multiplier_int32) >>> shift)
 //
+// With ROUND != 0, the shift stage instead uses:
+//
+//   y_int8 = sat_int8(((acc_int32 * multiplier_int32) + 2^(shift-1)) >>> shift)
+//
 // The pipeline stalls as a unit when the output stage is valid and out_ready
 // is low. With out_ready held high it accepts one input per cycle and emits
 // the corresponding result after four registered stages.
 
 module requantize_pipe #(
     parameter ACC_WIDTH  = `INT32_WIDTH,
-    parameter DATA_WIDTH = `INT8_WIDTH
+    parameter DATA_WIDTH = `INT8_WIDTH,
+    parameter ROUND      = 0
 ) (
     input  wire clk,
     input  wire rst,
@@ -53,7 +58,19 @@ module requantize_pipe #(
     assign out_valid = valid_s3;
     assign stall = valid_s3 && !out_ready;
     assign in_ready = !stall;
-    assign shifted_next = scaled_s1 >>> shift_s1;
+    assign shifted_next = (scaled_s1 + requant_rounding_offset(shift_s1)) >>> shift_s1;
+
+    function automatic signed [WIDE_WIDTH-1:0] requant_rounding_offset;
+        input [7:0] shift_value;
+        begin
+            if ((ROUND != 0) && (shift_value != 8'd0)) begin
+                requant_rounding_offset =
+                    $signed({{(WIDE_WIDTH-1){1'b0}}, 1'b1}) <<< (shift_value - 8'd1);
+            end else begin
+                requant_rounding_offset = {WIDE_WIDTH{1'b0}};
+            end
+        end
+    endfunction
 
     always @(posedge clk) begin
         if (rst) begin

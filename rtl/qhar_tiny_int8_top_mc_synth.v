@@ -34,7 +34,8 @@ module qhar_tiny_int8_top_mc_synth #(
     parameter CONV1_WEIGHT_CACHE = `QHAR_DEFAULT_CONV1_WEIGHT_CACHE,
     parameter CONV1_WEIGHT_LOCAL_SOURCE = `QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE,
     parameter CONV2_WEIGHT_STYLE = `QHAR_DEFAULT_CONV2_WEIGHT_STYLE,
-    parameter CFG_ADDR_WIDTH = 16
+    parameter CFG_ADDR_WIDTH = 16,
+    parameter REQUANT_ROUND = 0
 ) (
     input  wire clk,
     input  wire rst,
@@ -79,7 +80,8 @@ module qhar_tiny_int8_top_mc_synth #(
         .CONV1_WEIGHT_CACHE(CONV1_WEIGHT_CACHE),
         .CONV1_WEIGHT_LOCAL_SOURCE(CONV1_WEIGHT_LOCAL_SOURCE),
         .CONV2_WEIGHT_STYLE(CONV2_WEIGHT_STYLE),
-        .CFG_ADDR_WIDTH(CFG_ADDR_WIDTH)
+        .CFG_ADDR_WIDTH(CFG_ADDR_WIDTH),
+        .REQUANT_ROUND(REQUANT_ROUND)
     ) core (
         .clk(clk),
         .rst(rst),

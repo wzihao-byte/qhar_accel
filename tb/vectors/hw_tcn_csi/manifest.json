@@ -134,7 +134,7 @@
     "quant_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\quantization\\ut_har_hw_tcn_csi_int8"
   },
   "quant_params_file": "quant_params.json",
-  "requant_mode": "hardware",
+  "requant_mode": "hardware_round",
   "samples": [
     {
       "files": {
@@ -216,7 +216,7 @@
         "logits_int8": "logits_int8_sample_3.hex",
         "stem_int8": "stem_int8_sample_3.hex"
       },
-      "int8_prediction": 5,
+      "int8_prediction": 0,
       "label": 0,
       "sample_index": 3
     }
