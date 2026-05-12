@@ -87,22 +87,30 @@ The new `residual_add_requant_int8` module implements this primitive. For the
 current model it is used for `block1_pw + stem`, with constants exported as
 `block1_pw_to_block1_residual` and `stem_to_block1_residual`.
 
-The Python HWTcnCSI golden model now supports two modes. The default `float`
-mode preserves the original PTQ reference used for the reported INT8 accuracy.
+The Python HWTcnCSI golden model supports three modes. The `float` mode
+preserves the original PTQ reference used for the reported INT8 accuracy.
 The `hardware` mode uses exported integer M/S fields for every HWTcnCSI layer
-boundary, matching the RTL arithmetic-right-shift contract exactly.
+boundary with a plain arithmetic right shift, matching an unrounded RTL
+contract. The `hardware_round` mode adds `2^(S-1)` before the arithmetic
+right shift on every layer boundary and on each branch of
+`residual_add_requant_int8`, matching the rounded RTL contract that the
+current `hw_tcn_csi_top_mc` and `requantize_pipe` / `requantize` modules
+implement when `ROUND != 0`.
 
-Current UT-HAR check:
+Current UT-HAR check (500-sample test split):
 
 | Requant mode | Accuracy | Macro-F1 | FP32 agreement | Purpose |
 | --- | ---: | ---: | ---: | --- |
 | `float` | 0.8820 | 0.8519 | 0.9820 | Accuracy reference |
-| `hardware` | 0.7980 | 0.7602 | 0.8900 | RTL bit-exact reference |
+| `hardware` | 0.7980 | 0.7602 | 0.8900 | Unrounded right-shift contract (legacy) |
+| `hardware_round` | 0.8820 | 0.8519 | 0.9820 | Rounded right-shift contract (current RTL) |
 
-This gap is an engineering signal. The first RTL should use `hardware` vectors
-for correctness, but the sellable IP path should later add a rounded
-requantization option or recalibrate quantization for the exact RTL arithmetic
-policy before claiming final INT8 accuracy.
+The rounded contract closes the 8.4 percentage point accuracy gap against
+the float-mode PTQ reference. Sample-level predictions are identical to
+`float` on all 500 test samples; one sample differs by a single INT8 logit
+value, well inside the argmax margin. The HWTcnCSI evidence package should
+quote `hardware_round` as the RTL accuracy reference, and `hardware` is
+retained only for historical comparison.
 
 ## Proposed RTL Dataflow
 

@@ -15,7 +15,7 @@ Current maturity estimate:
 | Integratable commercial RTL IP | 20% |
 | Productized human activity recognition system | 10-15% |
 
-Current measured references:
+Current measured references (500-sample UT-HAR test split):
 
 | Item | Value |
 | --- | ---: |
@@ -23,19 +23,27 @@ Current measured references:
 | HWTcnCSI FP32 UT-HAR macro-F1 | 0.8474 |
 | HWTcnCSI INT8 PTQ float-reference accuracy | 0.8820 |
 | HWTcnCSI INT8 PTQ float-reference macro-F1 | 0.8519 |
-| HWTcnCSI hardware M/S accuracy | 0.7980 |
-| HWTcnCSI hardware M/S macro-F1 | 0.7602 |
+| HWTcnCSI hardware M/S accuracy (unrounded, legacy) | 0.7980 |
+| HWTcnCSI hardware M/S macro-F1 (unrounded, legacy) | 0.7602 |
+| HWTcnCSI hardware_round accuracy (current RTL) | 0.8820 |
+| HWTcnCSI hardware_round macro-F1 (current RTL) | 0.8519 |
+| HWTcnCSI hardware_round FP32 agreement (current RTL) | 0.9820 |
 | HWTcnCSI trainable parameters | 21,111 |
 | HWTcnCSI estimated MACs per inference | 5,092,448 |
 
-The main technical risk is the accuracy gap between the floating-point-rounded
-PTQ reference and the current RTL-style arithmetic-right-shift hardware mode.
-The commercial path must not claim the float-reference INT8 result as hardware
-accuracy until the RTL arithmetic policy is aligned.
+The accuracy gap between the floating-point-rounded PTQ reference and the
+RTL-style right-shift hardware mode is closed under the `hardware_round`
+contract: adding `2^(S-1)` before the arithmetic right shift on every layer
+boundary, including both branches of `residual_add_requant_int8`, reproduces
+the float-reference accuracy and macro-F1 exactly and gives 0.9820 FP32/INT8
+prediction agreement. The commercial path should quote `hardware_round` as
+the RTL accuracy reference; the legacy `hardware` (unrounded) numbers are
+retained only as a record of the engineering signal that motivated the
+rounded contract.
 
 ## Phase 1: Hardware Quantization Accuracy
 
-Target duration: 1-2 weeks.
+Status: **done**.
 
 Goal: bring the hardware-mode HWTcnCSI accuracy close to the original INT8 PTQ
 reference.
@@ -43,22 +51,28 @@ reference.
 Tasks:
 
 - Add a rounded requantization option to RTL:
-  `sat_int8(((acc * M) + rounding) >>> S)`.
-- Add matching Python golden mode, for example `--requant_mode hardware_round`.
-- Regenerate HWTcnCSI RTL vectors.
-- Compare:
-  - `float`
-  - `hardware`
-  - `hardware_round`
-- If rounding is not enough, add hardware-aware calibration or QAT.
+  `sat_int8(((acc * M) + 2^(S-1)) >>> S)`. Done in
+  `rtl/requantize.v`, `rtl/requantize_pipe.v`, and
+  `rtl/residual_add_requant_int8.v` under a `ROUND` parameter; the inline
+  `requant_i8_round` function in `rtl/hw_tcn_csi_top_mc.v` applies the same
+  formula at every HWTcnCSI layer boundary.
+- Add matching Python golden mode `--requant_mode hardware_round`. Done in
+  `python/golden_int8.py`.
+- Regenerate HWTcnCSI RTL vectors under the rounded contract. Done:
+  `tb/vectors/hw_tcn_csi/manifest.json` records
+  `"requant_mode": "hardware_round"`.
+- Compare `float`, `hardware`, and `hardware_round` on the 500-sample
+  UT-HAR test split. Done; numbers are in the Current Status table above.
+  `hardware_round` reproduces `float` accuracy and macro-F1 exactly.
+- Hardware-aware calibration or QAT was not required.
 
-Acceptance criteria:
+Acceptance criteria (all met under `hardware_round`):
 
 ```text
-hardware-mode accuracy >= 85%
-stretch target accuracy ~= 88%
-FP32/INT8 prediction agreement >= 95%
-all RTL primitive tests PASS
+hardware-mode accuracy >= 85%               actual: 0.8820
+stretch target accuracy ~= 88%              actual: 0.8820
+FP32/INT8 prediction agreement >= 95%       actual: 0.9820
+all RTL primitive tests PASS                actual: PASS via scripts/run_iverilog.ps1
 ```
 
 ## Phase 2: HWTcnCSI Core RTL Engines
@@ -234,8 +248,12 @@ deployment interface is clear
 
 ## Priority Order
 
-1. Fix hardware-mode quantization accuracy.
-2. Complete HWTcnCSI full RTL top.
+1. ~~Fix hardware-mode quantization accuracy.~~ Done; `hardware_round` matches
+   float-reference accuracy and macro-F1.
+2. Complete the synthesis-grade HWTcnCSI full RTL top. The functional
+   `hw_tcn_csi_top_mc` passes four exported samples bit-exact, but the
+   first synthesis probe expanded to an impractical netlist; the
+   sequenced BRAM-engine cut is still required.
 3. Produce Vivado timing/PPA evidence.
 4. Package the IP for company evaluation.
 5. Expand data and system validation for productization.
@@ -245,10 +263,15 @@ deployment interface is clear
 The next engineering task is:
 
 ```text
-Assemble hw_tcn_csi_top_mc from the verified HWTcnCSI block engines and add a
-full sample-level top testbench.
+Replace the behavioral internals of hw_tcn_csi_top_mc with a sequenced
+controller that drives depthwise_conv1d_engine_mc, pointwise_conv1d_engine_mc,
+residual_add_requant_int8, and requantize_pipe over BRAM-port activation
+ping-pong storage. Mirror the storage and FSM patterns from
+qhar_tiny_int8_top_mc so that Vivado synthesis produces a practical netlist
+rather than the current behavioral expansion documented in
+reports/synthesis/hw_tcn_csi_synth_probe.md.
 ```
 
-Until the full top is complete, the RTL path should be described as
-block-verified and reproducible, but not yet as a complete integratable
-commercial RTL IP.
+Until that cut lands, the RTL path is functionally bit-exact at the
+`hardware_round` contract for four exported samples, but not yet
+synthesis-grade.

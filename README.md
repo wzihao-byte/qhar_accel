@@ -184,10 +184,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_export_hw_tcn_ve
 
 This writes `tb/vectors/hw_tcn_csi/manifest.json`, input samples, all
 HWTcnCSI layer-boundary INT8 tensors, weights, biases, and requantization
-constants. The hardware-mode arithmetic is bit-exact with the current RTL
-right-shift policy, but it is not yet the best accuracy point: the current
-UT-HAR hardware-mode check is 0.7980 accuracy and 0.7602 macro-F1, versus
-0.8820 and 0.8519 for the original floating-point-rounded PTQ reference.
+constants. The export defaults to the `hardware_round` requantization
+contract, which adds `2^(S-1)` before each arithmetic right shift on every
+HWTcnCSI layer boundary and on both branches of `residual_add_requant_int8`.
+Under this contract the current UT-HAR hardware-mode check reproduces the
+float-reference PTQ accuracy and macro-F1 exactly (0.8820 / 0.8519, FP32/INT8
+prediction agreement 0.9820 across the 500-sample test split). The legacy
+unrounded `hardware` mode (0.7980 / 0.7602) is retained only as a historical
+reference; the RTL implements the rounded contract by default.
 
 ![FP32 vs INT8 comparison](reports/figures/08_fp32_vs_int8.png)
 
