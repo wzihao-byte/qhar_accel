@@ -38,6 +38,28 @@ def parse_args() -> argparse.Namespace:
         help="Directory containing utilization.rpt and timing_summary.rpt.",
     )
     parser.add_argument("--top", type=str, default="qhar_tiny_int8_top", help="Top module name.")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="",
+        help=(
+            "Optional logical model id (e.g. hw_tcn_csi, qhar_tiny_int8). When set, an "
+            "extra per-run report stem like 'hw_tcn_csi_seq_cost_35t.{md,csv,json}' is "
+            "produced alongside the always-written synthesis_summary.* files."
+        ),
+    )
+    parser.add_argument(
+        "--profile",
+        type=str,
+        default="",
+        help="Synthesis profile id (PERF/COST/COST_MIN); embedded into the per-run stem.",
+    )
+    parser.add_argument(
+        "--part",
+        type=str,
+        default="",
+        help="Vivado part string (e.g. xc7a35tcpg236-1); embedded into the per-run stem.",
+    )
     return parser.parse_args()
 
 
@@ -98,34 +120,46 @@ def main() -> None:
         "status": status,
     }
 
+    payload = {
+        "top": args.top,
+        "model": args.model or None,
+        "profile": args.profile or None,
+        "part": args.part or None,
+        "report_dir": str(report_dir),
+        "utilization_report": str(util_path),
+        "timing_report": str(timing_path),
+        "utilization_present": util_path.exists(),
+        "timing_present": timing_path.exists(),
+        "parsed": {
+            "LUT":  util_data.get("LUT",  None),
+            "FF":   util_data.get("FF",   None),
+            "DSP":  util_data.get("DSP",  None),
+            "BRAM": util_data.get("BRAM", None),
+            "WNS":  wns,
+            "target_clock_period_ns": target_period_ns,
+            "estimated_fmax_mhz": estimated_fmax if estimated_fmax != "N/A" else None,
+        },
+        "row": row,
+        "status": status,
+    }
+
     write_csv(report_dir / "synthesis_summary.csv", [row])
     write_markdown(report_dir / "synthesis_summary.md", [row])
-    write_json(
-        report_dir / "synthesis_summary.json",
-        {
-            "top": args.top,
-            "report_dir": str(report_dir),
-            "utilization_report": str(util_path),
-            "timing_report": str(timing_path),
-            "utilization_present": util_path.exists(),
-            "timing_present": timing_path.exists(),
-            "parsed": {
-                "LUT":  util_data.get("LUT",  None),
-                "FF":   util_data.get("FF",   None),
-                "DSP":  util_data.get("DSP",  None),
-                "BRAM": util_data.get("BRAM", None),
-                "WNS":  wns,
-                "target_clock_period_ns": target_period_ns,
-                "estimated_fmax_mhz": estimated_fmax if estimated_fmax != "N/A" else None,
-            },
-            "row": row,
-            "status": status,
-        },
-    )
+    write_json(report_dir / "synthesis_summary.json", payload)
 
     print(f"Wrote {report_dir / 'synthesis_summary.csv'}")
     print(f"Wrote {report_dir / 'synthesis_summary.md'}")
     print(f"Wrote {report_dir / 'synthesis_summary.json'}")
+
+    stem = _compose_stem(args.model, args.top, args.profile, args.part)
+    if stem:
+        write_csv(report_dir / f"{stem}.csv", [row])
+        write_markdown(report_dir / f"{stem}.md", [row])
+        write_json(report_dir / f"{stem}.json", payload)
+        print(f"Wrote {report_dir / (stem + '.csv')}")
+        print(f"Wrote {report_dir / (stem + '.md')}")
+        print(f"Wrote {report_dir / (stem + '.json')}")
+
     print(f"status: {status}")
 
 
@@ -253,6 +287,46 @@ def _fmt_float(value: float | None) -> Any:
     if value is None:
         return "N/A"
     return round(float(value), 4)
+
+
+def _compose_stem(model: str, top: str, profile: str, part: str) -> str:
+    if not model:
+        return ""
+    parts: list[str] = [model]
+    variant = _top_variant(top)
+    if variant:
+        parts.append(variant)
+    if profile:
+        parts.append(profile.lower())
+    short_part = _short_part(part)
+    if short_part:
+        parts.append(short_part)
+    return "_".join(parts)
+
+
+def _top_variant(top: str) -> str:
+    lower = (top or "").lower()
+    if "seq" in lower:
+        return "seq"
+    if "smoke" in lower:
+        return "smoke"
+    if "impl" in lower:
+        return "impl"
+    return ""
+
+
+def _short_part(part: str) -> str:
+    match = re.match(r"xc(7[asz])(\d+)", (part or "").lower())
+    if not match:
+        return ""
+    family, size = match.groups()
+    if family == "7a":
+        return f"{size}t"
+    if family == "7s":
+        return f"s{size}"
+    if family == "7z":
+        return f"z{size}"
+    return ""
 
 
 def _looks_trivial_utilization(util_data: dict[str, Any]) -> bool:

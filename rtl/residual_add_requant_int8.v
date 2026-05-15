@@ -17,8 +17,14 @@
 module residual_add_requant_int8 #(
     parameter DATA_WIDTH = `INT8_WIDTH,
     parameter ACC_WIDTH  = `INT32_WIDTH,
-    parameter ROUND      = 0
+    parameter ROUND      = 0,
+    // PIPELINE=0 keeps the original combinational behaviour.
+    // PIPELINE=1 inserts one register between the two scale-and-shift
+    // requant paths and the final add+saturate, splitting the long
+    // DSP+CARRY4 path that dominates the seq top WNS.
+    parameter PIPELINE   = 0
 ) (
+    input  wire                         clk,
     input  wire signed [DATA_WIDTH-1:0] left_in,
     input  wire signed [DATA_WIDTH-1:0] right_in,
     input  wire signed [ACC_WIDTH-1:0]  left_multiplier,
@@ -38,6 +44,8 @@ module residual_add_requant_int8 #(
     wire signed [(2*ACC_WIDTH)-1:0] right_scaled;
     wire signed [(2*ACC_WIDTH)-1:0] left_shifted;
     wire signed [(2*ACC_WIDTH)-1:0] right_shifted;
+    wire signed [(2*ACC_WIDTH)-1:0] left_shifted_q;
+    wire signed [(2*ACC_WIDTH)-1:0] right_shifted_q;
     wire signed [WIDE_WIDTH-1:0] sum_shifted;
 
     assign left_ext = {{(ACC_WIDTH-DATA_WIDTH){left_in[DATA_WIDTH-1]}}, left_in};
@@ -47,9 +55,26 @@ module residual_add_requant_int8 #(
     assign right_scaled = right_ext * right_multiplier;
     assign left_shifted = (left_scaled + requant_rounding_offset(left_shift)) >>> left_shift;
     assign right_shifted = (right_scaled + requant_rounding_offset(right_shift)) >>> right_shift;
+
+    generate
+        if (PIPELINE == 0) begin : g_comb
+            assign left_shifted_q  = left_shifted;
+            assign right_shifted_q = right_shifted;
+        end else begin : g_pipe
+            reg signed [(2*ACC_WIDTH)-1:0] left_shifted_r;
+            reg signed [(2*ACC_WIDTH)-1:0] right_shifted_r;
+            always @(posedge clk) begin
+                left_shifted_r  <= left_shifted;
+                right_shifted_r <= right_shifted;
+            end
+            assign left_shifted_q  = left_shifted_r;
+            assign right_shifted_q = right_shifted_r;
+        end
+    endgenerate
+
     assign sum_shifted =
-        {left_shifted[(2*ACC_WIDTH)-1], left_shifted} +
-        {right_shifted[(2*ACC_WIDTH)-1], right_shifted};
+        {left_shifted_q[(2*ACC_WIDTH)-1], left_shifted_q} +
+        {right_shifted_q[(2*ACC_WIDTH)-1], right_shifted_q};
 
     always @(*) begin
         if (sum_shifted > INT8_MAX_WIDE) begin

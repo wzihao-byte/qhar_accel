@@ -279,6 +279,7 @@ module tb_hw_tcn_csi_block;
     );
 
     residual_add_requant_int8 #(.ROUND(1)) u_residual (
+        .clk(clk),
         .left_in(residual_left_in),
         .right_in(residual_right_in),
         .left_multiplier(residual_left_m),

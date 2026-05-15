@@ -6,4 +6,4 @@ parsed; `status` describes whether reports were missing or malformed.
 
 | top | LUT | FF | DSP | BRAM | WNS | target_clock_period_ns | estimated_fmax_mhz | status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| hw_tcn_csi_top_mc_synth_smoke | 4350 | 6021 | 12 | 1 | -2.399 | 12.5 | 67.119 | ok |
+| hw_tcn_csi_top_mc_seq_impl | 8157 | 2199 | 84 | 30 | 1.183 | 20.0 | 53.143 | ok |

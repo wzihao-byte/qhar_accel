@@ -14,6 +14,7 @@ module tb_residual_add_requant_int8;
     integer errors;
 
     residual_add_requant_int8 dut (
+        .clk(1'b0),
         .left_in(left_in),
         .right_in(right_in),
         .left_multiplier(left_multiplier),
@@ -26,6 +27,7 @@ module tb_residual_add_requant_int8;
     residual_add_requant_int8 #(
         .ROUND(1)
     ) dut_round (
+        .clk(1'b0),
         .left_in(left_in),
         .right_in(right_in),
         .left_multiplier(left_multiplier),

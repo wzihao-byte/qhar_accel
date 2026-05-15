@@ -1,0 +1,16 @@
+# HWTcnCSI sequenced top — COST profile on Artix-7 35T.
+# Used by scripts/run_vivado_synth.ps1 as a stored set of CLI defaults; the
+# script itself still takes -Top / -Part / -ClockPeriodNs / -Profile flags.
+# Keeping this YAML on disk so the PPA matrix can reference profiles by name.
+model: hw_tcn_csi
+top: hw_tcn_csi_top_mc_seq_synth
+part: xc7a35tcpg236-1
+clock_period_ns: 10.0
+profile: COST
+# 35T resource budget — synthesis is expected to land at <= 70% of each.
+budget:
+  LUT: 20800
+  FF: 41600
+  BRAM: 50
+  DSP: 90
+  utilization_pct_max: 70

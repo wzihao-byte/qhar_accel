@@ -4,6 +4,7 @@ param(
     [double]$ClockPeriodNs = 10.0,
     [ValidateSet("PERF", "COST", "COST_MIN")]
     [string]$Profile = "PERF",
+    [string]$Model = "",
     [switch]$SkipParse
 )
 
@@ -32,6 +33,20 @@ if ($VivadoCmd) {
     }
 }
 
+function Invoke-Parser {
+    param(
+        [string]$Top,
+        [string]$Model,
+        [string]$Profile,
+        [string]$Part
+    )
+    $ParserArgs = @("-m", "python.parse_vivado_reports", "--top", $Top)
+    if ($Model -ne "") { $ParserArgs += @("--model", $Model) }
+    if ($Profile -ne "") { $ParserArgs += @("--profile", $Profile) }
+    if ($Part -ne "") { $ParserArgs += @("--part", $Part) }
+    & python @ParserArgs
+}
+
 if (-not $VivadoExe) {
     Write-Host "[run_vivado_synth] vivado not found on PATH; skipping synthesis."
     @(
@@ -41,7 +56,7 @@ if (-not $VivadoExe) {
     ) | Set-Content -Path $LogPath -Encoding UTF8
     if (-not $SkipParse) {
         Write-Host "[run_vivado_synth] Running parser to emit a missing-report status..."
-        & python -m python.parse_vivado_reports --top $Top
+        Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[run_vivado_synth] parse_vivado_reports failed."
             exit 1
@@ -72,7 +87,7 @@ $VivadoErrorInLog = Select-String -Path $LogPath -Pattern "ERROR: \[" -Quiet
 if (($LASTEXITCODE -ne 0) -or $VivadoErrorInLog) {
     Write-Host "[run_vivado_synth] vivado failed or emitted ERROR; not claiming success."
     if (-not $SkipParse) {
-        & python -m python.parse_vivado_reports --top $Top
+        Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
     }
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
@@ -82,7 +97,7 @@ if (($LASTEXITCODE -ne 0) -or $VivadoErrorInLog) {
 
 if (-not $SkipParse) {
     Write-Host "[run_vivado_synth] Parsing utilization and timing reports..."
-    & python -m python.parse_vivado_reports --top $Top
+    Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[run_vivado_synth] parse_vivado_reports failed."
         exit 1
