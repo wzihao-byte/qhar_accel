@@ -63,6 +63,7 @@ reports/rtl_compare/*.log
 reports/rtl_compare/*.vvp
 reports/synthesis/*.dcp
 reports/implementation/*.dcp
+reports/ppa_matrix/**/*.dcp
 
 # Vivado generated state
 .Xil/

@@ -1,0 +1,12 @@
+﻿{
+    "tag":  "stage4_perf_35t",
+    "config":  "configs\\synth\\hw_tcn_csi_perf.yaml",
+    "top":  "hw_tcn_csi_top_mc_seq_impl",
+    "profile":  "PERF",
+    "part":  "xc7a35tcpg236-1",
+    "clock_period_ns":  10,
+    "synth_exit_code":  0,
+    "impl_exit_code":  0,
+    "implementation_skipped":  false,
+    "generated_at":  "2026-05-15T22:24:38"
+}

@@ -1,0 +1,12 @@
+# HWTcnCSI sequenced implementation wrapper, COST profile on Spartan-7 25.
+model: hw_tcn_csi
+top: hw_tcn_csi_top_mc_seq_impl
+part: xc7s25csga225-1
+clock_period_ns: 20.0
+profile: COST
+budget:
+  LUT: 14600
+  FF: 29200
+  BRAM: 45
+  DSP: 80
+  utilization_pct_max: 70
