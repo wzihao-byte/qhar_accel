@@ -1,10 +1,10 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Fri May 15 21:13:10 2026
+| Date         : Sat May 16 00:31:30 2026
 | Host         : DESKTOP-Q91GH89 running 64-bit major release  (build 9200)
 | Command      : report_utilization -file C:/Users/Howie/Desktop/qhar_accel/reports/synthesis/utilization.rpt
-| Design       : hw_tcn_csi_top_mc_seq_impl
+| Design       : hw_tcn_csi_top_axi
 | Device       : xc7a35tcpg236-1
 | Speed File   : -1
 | Design State : Synthesized
@@ -31,17 +31,17 @@ Table of Contents
 +----------------------------+------+-------+------------+-----------+-------+
 |          Site Type         | Used | Fixed | Prohibited | Available | Util% |
 +----------------------------+------+-------+------------+-----------+-------+
-| Slice LUTs*                | 8157 |     0 |          0 |     20800 | 39.22 |
-|   LUT as Logic             | 7725 |     0 |          0 |     20800 | 37.14 |
+| Slice LUTs*                | 8274 |     0 |          0 |     20800 | 39.78 |
+|   LUT as Logic             | 7842 |     0 |          0 |     20800 | 37.70 |
 |   LUT as Memory            |  432 |     0 |          0 |      9600 |  4.50 |
 |     LUT as Distributed RAM |  432 |     0 |            |           |       |
 |     LUT as Shift Register  |    0 |     0 |            |           |       |
-| Slice Registers            | 2199 |     0 |          0 |     41600 |  5.29 |
-|   Register as Flip Flop    | 2199 |     0 |          0 |     41600 |  5.29 |
+| Slice Registers            | 2327 |     0 |          0 |     41600 |  5.59 |
+|   Register as Flip Flop    | 2327 |     0 |          0 |     41600 |  5.59 |
 |   Register as Latch        |    0 |     0 |          0 |     41600 |  0.00 |
 | F7 Muxes                   |    8 |     0 |          0 |     16300 |  0.05 |
 | F8 Muxes                   |    0 |     0 |          0 |      8150 |  0.00 |
-| Unique Control Sets        |  121 |       |          0 |      8150 |  1.48 |
+| Unique Control Sets        |  126 |       |          0 |      8150 |  1.55 |
 +----------------------------+------+-------+------------+-----------+-------+
 * Warning! The Final LUT count, after physical optimizations and full implementation, is typically lower. Run opt_design after synthesis, if not already completed, for a more realistic count.
 Warning! LUT value is adjusted to account for LUT combining.
@@ -64,7 +64,7 @@ Warning! For any ECO changes, please run place_design if there are unplaced inst
 | 0     |          Yes |           - |          Set |
 | 0     |          Yes |           - |        Reset |
 | 1     |          Yes |         Set |            - |
-| 2198  |          Yes |       Reset |            - |
+| 2326  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
 
 
@@ -97,26 +97,26 @@ Warning! For any ECO changes, please run place_design if there are unplaced inst
 4. IO and GT Specific
 ---------------------
 
-+-----------------------------+------+-------+------------+-----------+-------+
-|          Site Type          | Used | Fixed | Prohibited | Available | Util% |
-+-----------------------------+------+-------+------------+-----------+-------+
-| Bonded IOB                  |   24 |     0 |          0 |       106 | 22.64 |
-| Bonded IPADs                |    0 |     0 |          0 |        10 |  0.00 |
-| Bonded OPADs                |    0 |     0 |          0 |         4 |  0.00 |
-| PHY_CONTROL                 |    0 |     0 |          0 |         5 |  0.00 |
-| PHASER_REF                  |    0 |     0 |          0 |         5 |  0.00 |
-| OUT_FIFO                    |    0 |     0 |          0 |        20 |  0.00 |
-| IN_FIFO                     |    0 |     0 |          0 |        20 |  0.00 |
-| IDELAYCTRL                  |    0 |     0 |          0 |         5 |  0.00 |
-| IBUFDS                      |    0 |     0 |          0 |       104 |  0.00 |
-| GTPE2_CHANNEL               |    0 |     0 |          0 |         2 |  0.00 |
-| PHASER_OUT/PHASER_OUT_PHY   |    0 |     0 |          0 |        20 |  0.00 |
-| PHASER_IN/PHASER_IN_PHY     |    0 |     0 |          0 |        20 |  0.00 |
-| IDELAYE2/IDELAYE2_FINEDELAY |    0 |     0 |          0 |       250 |  0.00 |
-| IBUFDS_GTE2                 |    0 |     0 |          0 |         2 |  0.00 |
-| ILOGIC                      |    0 |     0 |          0 |       106 |  0.00 |
-| OLOGIC                      |    0 |     0 |          0 |       106 |  0.00 |
-+-----------------------------+------+-------+------------+-----------+-------+
++-----------------------------+------+-------+------------+-----------+--------+
+|          Site Type          | Used | Fixed | Prohibited | Available |  Util% |
++-----------------------------+------+-------+------------+-----------+--------+
+| Bonded IOB                  |  119 |     0 |          0 |       106 | 112.26 |
+| Bonded IPADs                |    0 |     0 |          0 |        10 |   0.00 |
+| Bonded OPADs                |    0 |     0 |          0 |         4 |   0.00 |
+| PHY_CONTROL                 |    0 |     0 |          0 |         5 |   0.00 |
+| PHASER_REF                  |    0 |     0 |          0 |         5 |   0.00 |
+| OUT_FIFO                    |    0 |     0 |          0 |        20 |   0.00 |
+| IN_FIFO                     |    0 |     0 |          0 |        20 |   0.00 |
+| IDELAYCTRL                  |    0 |     0 |          0 |         5 |   0.00 |
+| IBUFDS                      |    0 |     0 |          0 |       104 |   0.00 |
+| GTPE2_CHANNEL               |    0 |     0 |          0 |         2 |   0.00 |
+| PHASER_OUT/PHASER_OUT_PHY   |    0 |     0 |          0 |        20 |   0.00 |
+| PHASER_IN/PHASER_IN_PHY     |    0 |     0 |          0 |        20 |   0.00 |
+| IDELAYE2/IDELAYE2_FINEDELAY |    0 |     0 |          0 |       250 |   0.00 |
+| IBUFDS_GTE2                 |    0 |     0 |          0 |         2 |   0.00 |
+| ILOGIC                      |    0 |     0 |          0 |       106 |   0.00 |
+| OLOGIC                      |    0 |     0 |          0 |       106 |   0.00 |
++-----------------------------+------+-------+------------+-----------+--------+
 
 
 5. Clocking
@@ -159,21 +159,21 @@ Warning! For any ECO changes, please run place_design if there are unplaced inst
 +----------+------+---------------------+
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
-| LUT6     | 4192 |                 LUT |
-| FDRE     | 2198 |        Flop & Latch |
-| LUT2     | 2121 |                 LUT |
-| LUT3     | 1368 |                 LUT |
-| CARRY4   |  999 |          CarryLogic |
-| LUT5     |  742 |                 LUT |
-| LUT4     |  689 |                 LUT |
+| LUT6     | 4229 |                 LUT |
+| FDRE     | 2326 |        Flop & Latch |
+| LUT2     | 2130 |                 LUT |
+| LUT3     | 1432 |                 LUT |
+| CARRY4   | 1007 |          CarryLogic |
+| LUT5     |  771 |                 LUT |
+| LUT4     |  675 |                 LUT |
 | RAMD64E  |  312 |  Distributed Memory |
 | RAMD32   |  170 |  Distributed Memory |
 | DSP48E1  |   84 |    Block Arithmetic |
+| IBUF     |   75 |                  IO |
+| LUT1     |   51 |                 LUT |
 | RAMS32   |   50 |  Distributed Memory |
-| LUT1     |   47 |                 LUT |
+| OBUF     |   44 |                  IO |
 | RAMB36E1 |   29 |        Block Memory |
-| OBUF     |   13 |                  IO |
-| IBUF     |   11 |                  IO |
 | MUXF7    |    8 |               MuxFx |
 | RAMB18E1 |    2 |        Block Memory |
 | FDSE     |    1 |        Flop & Latch |

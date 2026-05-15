@@ -1,0 +1,9 @@
+# Synthesis Summary
+
+Values are read from Vivado utilization and timing reports under
+`reports/synthesis/`. `N/A` means the corresponding field could not be
+parsed; `status` describes whether reports were missing or malformed.
+
+| top | LUT | FF | DSP | BRAM | WNS | target_clock_period_ns | estimated_fmax_mhz | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hw_tcn_csi_top_axi | 8274 | 2327 | 84 | 30 | 1.183 | 20.0 | 53.143 | ok |

@@ -1,10 +1,10 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Fri May 15 21:13:10 2026
+| Date         : Sat May 16 00:31:30 2026
 | Host         : DESKTOP-Q91GH89 running 64-bit major release  (build 9200)
 | Command      : report_utilization -hierarchical -file C:/Users/Howie/Desktop/qhar_accel/reports/synthesis/utilization_hierarchical.rpt
-| Design       : hw_tcn_csi_top_mc_seq_impl
+| Design       : hw_tcn_csi_top_axi
 | Device       : xc7a35tcpg236-1
 | Speed File   : -1
 | Design State : Synthesized
@@ -19,39 +19,42 @@ Table of Contents
 1. Utilization by Hierarchy
 ---------------------------
 
-+--------------------------------+--------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
-|            Instance            |                   Module                   | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
-+--------------------------------+--------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
-| hw_tcn_csi_top_mc_seq_impl     |                                      (top) |       8157 |       7725 |     432 |    0 | 2199 |     29 |      2 |         84 |
-|   (hw_tcn_csi_top_mc_seq_impl) |                                      (top) |          0 |          0 |       0 |    0 |   66 |      0 |      0 |          0 |
-|   core                         |                      hw_tcn_csi_top_mc_seq |       8157 |       7725 |     432 |    0 | 2133 |     29 |      2 |         84 |
-|     (core)                     |                      hw_tcn_csi_top_mc_seq |        229 |        229 |       0 |    0 |  528 |      0 |      0 |          0 |
-|     u_b1_dw                    |                 depthwise_conv1d_engine_mc |        237 |        237 |       0 |    0 |  152 |      0 |      0 |          4 |
-|     u_b1_dw_req                |                                 requantize |        394 |        394 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b1_pw                    |                 pointwise_conv1d_engine_mc |        211 |        211 |       0 |    0 |  160 |      0 |      0 |          4 |
-|       u_engine                 |           conv1d_engine_mc__parameterized0 |        209 |        209 |       0 |    0 |  160 |      0 |      0 |          4 |
-|     u_b1_pw_req                |                               requantize_2 |        394 |        394 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b1_relu_req              |                               requantize_4 |        404 |        404 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b1_res                   |                  residual_add_requant_int8 |        720 |        720 |       0 |    0 |  128 |      0 |      0 |          4 |
-|     u_b2_dw                    | depthwise_conv1d_engine_mc__parameterized0 |        240 |        240 |       0 |    0 |  152 |      0 |      0 |          4 |
-|     u_b2_dw_req                |                               requantize_6 |        400 |        400 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b2_pw                    | pointwise_conv1d_engine_mc__parameterized0 |        237 |        237 |       0 |    0 |  162 |      0 |      0 |          4 |
-|       u_engine                 |           conv1d_engine_mc__parameterized1 |        235 |        235 |       0 |    0 |  162 |      0 |      0 |          4 |
-|     u_b2_pw_req                |                               requantize_8 |        400 |        400 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b2_relu_req              |                               requantize_9 |        404 |        404 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b3_dw                    | depthwise_conv1d_engine_mc__parameterized1 |        226 |        226 |       0 |    0 |  153 |      0 |      0 |          4 |
-|     u_b3_dw_req                |                              requantize_11 |        398 |        398 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b3_pw                    | pointwise_conv1d_engine_mc__parameterized1 |        218 |        218 |       0 |    0 |  151 |      0 |      0 |          6 |
-|       u_engine                 |           conv1d_engine_mc__parameterized2 |        216 |        216 |       0 |    0 |  151 |      0 |      0 |          6 |
-|     u_b3_pw_req                |                              requantize_12 |        398 |        398 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_b3_relu_req              |                              requantize_13 |        404 |        404 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_fc                       |                             fc_engine_bram |        108 |        108 |       0 |    0 |   91 |      0 |      0 |          1 |
-|     u_fc_req                   |                              requantize_14 |        394 |        394 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_fc_w_mem                 |                    bram_sp__parameterized9 |        108 |         24 |      84 |    0 |    0 |      0 |      0 |          0 |
-|     u_gap_req                  |                              requantize_15 |        421 |        421 |       0 |    0 |    0 |      0 |      0 |          4 |
-|     u_pp_b                     |                bram_sp__parameterized12_16 |         68 |         68 |       0 |    0 |    0 |      4 |      0 |          0 |
-|     u_stem                     |                           conv1d_engine_mc |        290 |        290 |       0 |    0 |  200 |      0 |      0 |          5 |
-|     u_stem_req                 |                              requantize_19 |        393 |        393 |       0 |    0 |    0 |      0 |      0 |          4 |
-+--------------------------------+--------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
++------------------------+--------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+|        Instance        |                   Module                   | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++------------------------+--------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+| hw_tcn_csi_top_axi     |                                      (top) |       8274 |       7842 |     432 |    0 | 2327 |     29 |      2 |         84 |
+|   (hw_tcn_csi_top_axi) |                                      (top) |          1 |          1 |       0 |    0 |    0 |      0 |      0 |          0 |
+|   u_core               |                      hw_tcn_csi_top_mc_seq |       8078 |       7646 |     432 |    0 | 2133 |     29 |      2 |         84 |
+|     (u_core)           |                      hw_tcn_csi_top_mc_seq |        199 |        199 |       0 |    0 |  528 |      0 |      0 |          0 |
+|     u_b1_dw            |                 depthwise_conv1d_engine_mc |        237 |        237 |       0 |    0 |  152 |      0 |      0 |          4 |
+|     u_b1_dw_req        |                                 requantize |        393 |        393 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b1_pw            |                 pointwise_conv1d_engine_mc |        211 |        211 |       0 |    0 |  160 |      0 |      0 |          4 |
+|       u_engine         |           conv1d_engine_mc__parameterized0 |        209 |        209 |       0 |    0 |  160 |      0 |      0 |          4 |
+|     u_b1_pw_req        |                               requantize_2 |        393 |        393 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b1_relu_req      |                               requantize_4 |        403 |        403 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b1_res           |                  residual_add_requant_int8 |        717 |        717 |       0 |    0 |  128 |      0 |      0 |          4 |
+|     u_b2_dw            | depthwise_conv1d_engine_mc__parameterized0 |        240 |        240 |       0 |    0 |  152 |      0 |      0 |          4 |
+|     u_b2_dw_req        |                               requantize_6 |        399 |        399 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b2_pw            | pointwise_conv1d_engine_mc__parameterized0 |        237 |        237 |       0 |    0 |  162 |      0 |      0 |          4 |
+|       u_engine         |           conv1d_engine_mc__parameterized1 |        235 |        235 |       0 |    0 |  162 |      0 |      0 |          4 |
+|     u_b2_pw_req        |                               requantize_8 |        399 |        399 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b2_relu_req      |                               requantize_9 |        403 |        403 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b3_dw            | depthwise_conv1d_engine_mc__parameterized1 |        226 |        226 |       0 |    0 |  153 |      0 |      0 |          4 |
+|     u_b3_dw_req        |                              requantize_11 |        397 |        397 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b3_pw            | pointwise_conv1d_engine_mc__parameterized1 |        218 |        218 |       0 |    0 |  151 |      0 |      0 |          6 |
+|       u_engine         |           conv1d_engine_mc__parameterized2 |        216 |        216 |       0 |    0 |  151 |      0 |      0 |          6 |
+|     u_b3_pw_req        |                              requantize_12 |        397 |        397 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_b3_relu_req      |                              requantize_13 |        403 |        403 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_fc               |                             fc_engine_bram |        108 |        108 |       0 |    0 |   91 |      0 |      0 |          1 |
+|     u_fc_req           |                              requantize_14 |        393 |        393 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_fc_w_mem         |                    bram_sp__parameterized9 |        100 |         16 |      84 |    0 |    0 |      0 |      0 |          0 |
+|     u_gap_req          |                              requantize_15 |        420 |        420 |       0 |    0 |    0 |      0 |      0 |          4 |
+|     u_pp_b             |                bram_sp__parameterized12_16 |         68 |         68 |       0 |    0 |    0 |      4 |      0 |          0 |
+|     u_stem             |                           conv1d_engine_mc |        290 |        290 |       0 |    0 |  200 |      0 |      0 |          5 |
+|     u_stem_req         |                              requantize_19 |        392 |        392 |       0 |    0 |    0 |      0 |      0 |          4 |
+|   u_input_stream       |                         qhar_axi_stream_in |        107 |        107 |       0 |    0 |   39 |      0 |      0 |          0 |
+|   u_regs               |                         qhar_axi_lite_regs |         62 |         62 |       0 |    0 |   87 |      0 |      0 |          0 |
+|   u_weight_stream      |                     qhar_axi_stream_weight |         26 |         26 |       0 |    0 |   68 |      0 |      0 |          0 |
++------------------------+--------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
 
 
