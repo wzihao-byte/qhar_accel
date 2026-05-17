@@ -23,6 +23,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate Tiny CSI CNN checkpoint.")
     parser.add_argument("--config", type=str, required=True, help="Path to YAML config.")
     parser.add_argument("--checkpoint", type=str, required=True, help="Path to checkpoint_best.pt.")
+    parser.add_argument(
+        "--report_fpr_on_class",
+        type=int,
+        default=None,
+        help="If set, also print per-class FPR and FNR for the given class index.",
+    )
     return parser.parse_args()
 
 
@@ -82,6 +88,23 @@ def main() -> None:
         f"test_acc={float(metrics['accuracy']):.4f} "
         f"test_macro_f1={float(metrics['macro_f1']):.4f}"
     )
+
+    if args.report_fpr_on_class is not None:
+        cls = int(args.report_fpr_on_class)
+        per_class = result["metrics"].get("per_class", {})
+        entry = per_class.get(cls)
+        if entry is None:
+            entry = per_class.get(str(cls))
+        if entry is None:
+            raise ValueError(
+                f"per-class metrics for class {cls} not found in evaluator output."
+            )
+        print(
+            f"class={cls} fpr={float(entry['fpr']):.4f} "
+            f"fnr={float(entry['fnr']):.4f} "
+            f"support_positive={int(entry['support_positive'])} "
+            f"support_negative={int(entry['support_negative'])}"
+        )
 
 
 if __name__ == "__main__":
