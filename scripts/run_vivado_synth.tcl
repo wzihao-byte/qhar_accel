@@ -118,6 +118,7 @@ if {[llength [get_ports -quiet clk]] > 0} {
 report_utilization -file [file join $report_dir "utilization.rpt"]
 report_utilization -hierarchical -file [file join $report_dir "utilization_hierarchical.rpt"]
 report_timing_summary -file [file join $report_dir "timing_summary.rpt"]
+report_power -file [file join $report_dir "power.rpt"]
 set dcp_base $TOP
 if {![string match "*_synth" $dcp_base]} {
     append dcp_base "_synth"

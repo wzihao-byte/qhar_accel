@@ -47,6 +47,20 @@ function Invoke-Parser {
     & python @ParserArgs
 }
 
+function Invoke-PowerParser {
+    param(
+        [string]$Top,
+        [string]$Model,
+        [string]$Profile,
+        [string]$Part
+    )
+    $ParserArgs = @("-m", "python.parse_vivado_power", "--top", $Top)
+    if ($Model -ne "") { $ParserArgs += @("--model", $Model) }
+    if ($Profile -ne "") { $ParserArgs += @("--profile", $Profile) }
+    if ($Part -ne "") { $ParserArgs += @("--part", $Part) }
+    & python @ParserArgs
+}
+
 if (-not $VivadoExe) {
     Write-Host "[run_vivado_synth] vivado not found on PATH; skipping synthesis."
     @(
@@ -59,6 +73,11 @@ if (-not $VivadoExe) {
         Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[run_vivado_synth] parse_vivado_reports failed."
+            exit 1
+        }
+        Invoke-PowerParser -Top $Top -Model $Model -Profile $Profile -Part $Part
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[run_vivado_synth] parse_vivado_power failed."
             exit 1
         }
     }
@@ -88,6 +107,9 @@ if (($LASTEXITCODE -ne 0) -or $VivadoErrorInLog) {
     Write-Host "[run_vivado_synth] vivado failed or emitted ERROR; not claiming success."
     if (-not $SkipParse) {
         Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
+        if ($LASTEXITCODE -eq 0) {
+            Invoke-PowerParser -Top $Top -Model $Model -Profile $Profile -Part $Part
+        }
     }
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
@@ -100,6 +122,12 @@ if (-not $SkipParse) {
     Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[run_vivado_synth] parse_vivado_reports failed."
+        exit 1
+    }
+    Write-Host "[run_vivado_synth] Parsing power report..."
+    Invoke-PowerParser -Top $Top -Model $Model -Profile $Profile -Part $Part
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[run_vivado_synth] parse_vivado_power failed."
         exit 1
     }
 }

@@ -50,6 +50,7 @@ route_design
 
 report_utilization -file [file join $impl_dir "utilization_routed.rpt"]
 report_timing_summary -file [file join $impl_dir "timing_summary_routed.rpt"]
+report_power -file [file join $impl_dir "power_routed.rpt"]
 write_checkpoint -force [file join $impl_dir "${TOP}_routed.dcp"]
 
 puts "$TOP implementation complete"

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from python.parse_vivado_reports import parse_timing, parse_utilization
+from python.parse_vivado_power import parse_power
 
 
 COLUMNS = [
@@ -27,6 +28,12 @@ COLUMNS = [
     "BRAM",
     "synth_WNS",
     "routed_WNS",
+    "synth_dynamic_mw",
+    "synth_static_mw",
+    "routed_dynamic_mw",
+    "routed_static_mw",
+    "routed_io_mw",
+    "routed_clock_mw",
     "routed_clean",
     "status",
     "report_dir",
@@ -64,13 +71,24 @@ def build_row(run_dir: Path, root: Path) -> dict[str, Any]:
     synth_timing = parse_timing(run_dir / "timing_summary.rpt")
     routed_util = parse_utilization(run_dir / "utilization_routed.rpt")
     routed_timing = parse_timing(run_dir / "timing_summary_routed.rpt")
+    synth_power = parse_power(run_dir / "power.rpt")
+    routed_power = parse_power(run_dir / "power_routed.rpt")
 
     routed_wns = routed_timing.get("WNS")
     synth_wns = synth_timing.get("WNS")
     routed_clean = "yes" if isinstance(routed_wns, float) and routed_wns >= 0.0 else "no"
 
     util_source = routed_util if has_util(routed_util) else synth_util
-    status = row_status(run_dir, meta, synth_util, synth_timing, routed_util, routed_timing)
+    status = row_status(
+        run_dir,
+        meta,
+        synth_util,
+        synth_timing,
+        routed_util,
+        routed_timing,
+        synth_power,
+        routed_power,
+    )
 
     return {
         "tag": meta.get("tag", run_dir.name),
@@ -84,6 +102,12 @@ def build_row(run_dir: Path, root: Path) -> dict[str, Any]:
         "BRAM": util_source.get("BRAM", "N/A"),
         "synth_WNS": fmt(synth_wns),
         "routed_WNS": fmt(routed_wns),
+        "synth_dynamic_mw": fmt(synth_power.get("dynamic_mw")),
+        "synth_static_mw": fmt(synth_power.get("static_mw")),
+        "routed_dynamic_mw": fmt(routed_power.get("dynamic_mw")),
+        "routed_static_mw": fmt(routed_power.get("static_mw")),
+        "routed_io_mw": fmt(routed_power.get("io_mw")),
+        "routed_clock_mw": fmt(routed_power.get("clock_mw")),
         "routed_clean": routed_clean,
         "status": status,
         "report_dir": rel(run_dir, root),
@@ -97,6 +121,8 @@ def row_status(
     synth_timing: dict[str, Any],
     routed_util: dict[str, Any],
     routed_timing: dict[str, Any],
+    synth_power: dict[str, Any],
+    routed_power: dict[str, Any],
 ) -> str:
     parts: list[str] = []
     synth_exit = meta.get("synth_exit_code")
@@ -112,11 +138,17 @@ def row_status(
         parts.append("missing utilization_routed.rpt")
     if not (run_dir / "timing_summary_routed.rpt").exists():
         parts.append("missing timing_summary_routed.rpt")
+    if not (run_dir / "power.rpt").exists():
+        parts.append("missing power.rpt")
+    if not (run_dir / "power_routed.rpt").exists():
+        parts.append("missing power_routed.rpt")
     for label, parsed in (
         ("synth util", synth_util),
         ("synth timing", synth_timing),
         ("routed util", routed_util),
         ("routed timing", routed_timing),
+        ("synth power", synth_power),
+        ("routed power", routed_power),
     ):
         if parsed.get("parse_error"):
             parts.append(f"{label}: {parsed['parse_error']}")

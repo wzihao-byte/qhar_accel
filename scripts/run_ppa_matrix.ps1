@@ -73,8 +73,10 @@ $LiveFiles = @(
     "reports\synthesis\utilization.rpt",
     "reports\synthesis\utilization_hierarchical.rpt",
     "reports\synthesis\timing_summary.rpt",
+    "reports\synthesis\power.rpt",
     "reports\implementation\utilization_routed.rpt",
-    "reports\implementation\timing_summary_routed.rpt"
+    "reports\implementation\timing_summary_routed.rpt",
+    "reports\implementation\power_routed.rpt"
 )
 $BackupDir = Join-Path $OutRootPath "_live_backup"
 if (Test-Path -LiteralPath $BackupDir) {
@@ -103,6 +105,7 @@ try {
             "reports\synthesis\utilization.rpt",
             "reports\synthesis\utilization_hierarchical.rpt",
             "reports\synthesis\timing_summary.rpt",
+            "reports\synthesis\power.rpt",
             "reports\synthesis\vivado_synth.log",
             "reports\synthesis\$Top`_synth.dcp"
         )
@@ -124,6 +127,7 @@ try {
         Copy-IfExists "reports\synthesis\utilization.rpt" (Join-Path $OutDir "utilization.rpt")
         Copy-IfExists "reports\synthesis\utilization_hierarchical.rpt" (Join-Path $OutDir "utilization_hierarchical.rpt")
         Copy-IfExists "reports\synthesis\timing_summary.rpt" (Join-Path $OutDir "timing_summary.rpt")
+        Copy-IfExists "reports\synthesis\power.rpt" (Join-Path $OutDir "power.rpt")
         Copy-IfExists "reports\synthesis\vivado_synth.log" (Join-Path $OutDir "vivado_synth.log")
         Copy-IfExists "reports\synthesis\$Top`_synth.dcp" (Join-Path $OutDir "$Top`_synth.dcp")
 
@@ -132,6 +136,7 @@ try {
             Remove-IfExists @(
                 "reports\implementation\utilization_routed.rpt",
                 "reports\implementation\timing_summary_routed.rpt",
+                "reports\implementation\power_routed.rpt",
                 "reports\implementation\vivado_impl.log",
                 "reports\implementation\$Top`_routed.dcp"
             )
@@ -155,6 +160,7 @@ try {
 
             Copy-IfExists "reports\implementation\utilization_routed.rpt" (Join-Path $OutDir "utilization_routed.rpt")
             Copy-IfExists "reports\implementation\timing_summary_routed.rpt" (Join-Path $OutDir "timing_summary_routed.rpt")
+            Copy-IfExists "reports\implementation\power_routed.rpt" (Join-Path $OutDir "power_routed.rpt")
             Copy-IfExists "reports\implementation\vivado_impl.log" (Join-Path $OutDir "vivado_impl.log")
             Copy-IfExists "reports\implementation\$Top`_routed.dcp" (Join-Path $OutDir "$Top`_routed.dcp")
         }
