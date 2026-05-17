@@ -1,0 +1,30 @@
+{
+  "best_epoch": 19,
+  "best_val_metrics": {
+    "accuracy": 0.9354838709677419,
+    "loss": 0.19847299062436627,
+    "macro_f1": 0.9378955049515512,
+    "num_samples": 496
+  },
+  "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\qat\\checkpoint_best.pt",
+  "device": "cpu",
+  "final_epoch": {
+    "epoch": 20,
+    "is_best": 0,
+    "train_loss": 0.16699539784408557,
+    "val_accuracy": 0.9314516129032258,
+    "val_loss": 0.20212508545767877,
+    "val_macro_f1": 0.9193478212314261
+  },
+  "qat": {
+    "epoch0_val_metrics": {
+      "accuracy": 0.8991935483870968,
+      "loss": 0.26991221212571664,
+      "macro_f1": 0.8840486175792955,
+      "num_samples": 496
+    },
+    "fake_quant_momentum": 0.9,
+    "init_checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\fp32\\checkpoint_best.pt"
+  },
+  "selection_metric": "val_macro_f1"
+}

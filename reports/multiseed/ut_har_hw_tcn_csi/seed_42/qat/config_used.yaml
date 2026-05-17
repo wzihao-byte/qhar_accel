@@ -1,0 +1,20 @@
+dataset:
+  name: ut_har
+  data_root: data
+  num_classes: 7
+  channels: 90
+  time_steps: 250
+model:
+  name: hw_tcn_csi
+train:
+  seed: 42
+  epochs: 20
+  batch_size: 64
+  lr: 0.0001
+  weight_decay: 0.0001
+  device: auto
+qat:
+  init_checkpoint: C:\Users\Howie\Desktop\qhar_accel\reports\multiseed\ut_har_hw_tcn_csi\seed_42\fp32\checkpoint_best.pt
+  fake_quant_momentum: 0.9
+output:
+  out_dir: C:\Users\Howie\Desktop\qhar_accel\reports\multiseed\ut_har_hw_tcn_csi\seed_42\qat

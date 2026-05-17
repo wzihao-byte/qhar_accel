@@ -2,57 +2,57 @@
   "activation_scales": {
     "block1_dw": {
       "dtype": "int8",
-      "scale": 1.06464428038109,
+      "scale": 1.0939953421044537,
       "zero_point": 0
     },
     "block1_pw": {
       "dtype": "int8",
-      "scale": 0.5566478338767225,
+      "scale": 0.5782310906357653,
       "zero_point": 0
     },
     "block1_relu": {
       "dtype": "int8",
-      "scale": 1.8830461877537525,
+      "scale": 1.937616663654958,
       "zero_point": 0
     },
     "block1_residual": {
       "dtype": "int8",
-      "scale": 1.8830461877537525,
+      "scale": 1.937616663654958,
       "zero_point": 0
     },
     "block2_dw": {
       "dtype": "int8",
-      "scale": 2.298155777097687,
+      "scale": 2.447182722917692,
       "zero_point": 0
     },
     "block2_pw": {
       "dtype": "int8",
-      "scale": 2.2812572088767222,
+      "scale": 2.43454460083969,
       "zero_point": 0
     },
     "block2_relu": {
       "dtype": "int8",
-      "scale": 1.3821412334291954,
+      "scale": 1.6665923351377954,
       "zero_point": 0
     },
     "block3_dw": {
       "dtype": "int8",
-      "scale": 0.6748554500069205,
+      "scale": 0.7227056308055487,
       "zero_point": 0
     },
     "block3_pw": {
       "dtype": "int8",
-      "scale": 0.8376590999092642,
+      "scale": 1.03592399537094,
       "zero_point": 0
     },
     "block3_relu": {
       "dtype": "int8",
-      "scale": 0.8376590999092642,
+      "scale": 1.009892140786479,
       "zero_point": 0
     },
     "gap": {
       "dtype": "int8",
-      "scale": 0.2660831241157111,
+      "scale": 0.3231369378998524,
       "zero_point": 0
     },
     "input": {
@@ -62,12 +62,12 @@
     },
     "logits": {
       "dtype": "int8",
-      "scale": 0.2733531261053611,
+      "scale": 0.3318257069024514,
       "zero_point": 0
     },
     "stem": {
       "dtype": "int8",
-      "scale": 1.8072861799104947,
+      "scale": 1.8552022618571604,
       "zero_point": 0
     }
   },
@@ -128,10 +128,10 @@
   "model_name": "hw_tcn_csi",
   "num_samples": 4,
   "paths": {
-    "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\accuracy\\ut_har_hw_tcn_csi_fp32\\checkpoint_best.pt",
+    "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\qat\\checkpoint_best.pt",
     "config": "C:\\Users\\Howie\\Desktop\\qhar_accel\\configs\\ut_har_hw_tcn_csi.yaml",
     "out_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\tb\\vectors\\hw_tcn_csi",
-    "quant_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\quantization\\ut_har_hw_tcn_csi_int8"
+    "quant_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\qat_int8"
   },
   "quant_params_file": "quant_params.json",
   "requant_mode": "hardware_round",

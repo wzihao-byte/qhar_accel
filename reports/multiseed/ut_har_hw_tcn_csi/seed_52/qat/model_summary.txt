@@ -1,0 +1,50 @@
+Model Summary
+=============
+
+HWTcnCSI(
+  (stem): Conv1d(90, 32, kernel_size=(5,), stride=(1,), padding=(2,))
+  (stem_relu): ReLU()
+  (block1_dw): Conv1d(32, 32, kernel_size=(3,), stride=(1,), padding=(1,), groups=32)
+  (block1_pw): Conv1d(32, 32, kernel_size=(1,), stride=(1,))
+  (block1_relu): ReLU()
+  (block2_dw): Conv1d(32, 32, kernel_size=(3,), stride=(1,), padding=(2,), dilation=(2,), groups=32)
+  (block2_pw): Conv1d(32, 48, kernel_size=(1,), stride=(1,))
+  (block2_relu): ReLU()
+  (block3_dw): Conv1d(48, 48, kernel_size=(3,), stride=(1,), padding=(4,), dilation=(4,), groups=48)
+  (block3_pw): Conv1d(48, 64, kernel_size=(1,), stride=(1,))
+  (block3_relu): ReLU()
+  (fc): Linear(in_features=64, out_features=7, bias=True)
+  (_qat_act_fq): ModuleDict(
+    (input): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (stem): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block1_dw): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block1_pw): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block1_residual): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block1_relu): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block2_dw): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block2_pw): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block2_relu): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block3_dw): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block3_pw): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (block3_relu): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+    (gap): SymmetricInt8FakeQuant(kind=activation, momentum=0.9, running_max_abs=0, initialized=False)
+  )
+  (_qat_weight_fq): ModuleDict(
+    (stem): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (block1_dw): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (block1_pw): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (block2_dw): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (block2_pw): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (block3_dw): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (block3_pw): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+    (fc): SymmetricInt8FakeQuant(kind=weight, momentum=0.9, running_max_abs=0, initialized=False)
+  )
+)
+
+Trainable parameters: 21,111
+Input shape for MAC estimate: (1, 90, 250)
+Conv1D MACs: 0
+Linear MACs: 0
+Total MACs: 0
+
+Layer MACs:
