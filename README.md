@@ -615,3 +615,263 @@ multi-cycle MAC-reuse synthesis top), `docs/synthesis_evidence.md` (latest
 Vivado synthesis evidence and resource diagnosis), `docs/verification_plan.md`
 (unit, integration, and golden-vector verification), and
 `docs/final_report.md` (formal project report).
+
+## 15. May 2026 Iteration Log
+
+This iteration closed five staged milestones from
+`docs/code_execution_plan_v2.md` -- Stage 6 power matrix completion, Stage 7
+DV gate, Stage 10 unknown class with per-class FPR, Stage 11 QAT, and Stage 13
+INT8 replay demo. The commits land between `7e8642f` and `1a23c75` on the
+`codex/G1-rounded-requant-docs` branch. Each sub-section below records what
+shipped, the concrete problem hit during the work, the fix, and the verified
+end result.
+
+### 15.1 Stage 7 -- DV gate (lint + CDC + CI)
+
+What shipped:
+
+- `scripts/lint.tcl` -- Vivado RTL lint pass (`report_methodology` +
+  `report_drc`), checkpoint-aware: opens an existing synthesis DCP when
+  available, otherwise runs `synth_design` from RTL.
+- `scripts/cdc.tcl` -- Vivado clock-domain-crossing pass (`report_cdc` +
+  `report_clock_interaction`), same checkpoint-reuse strategy.
+- `scripts/run_lint.ps1` -- prefers `verilator --lint-only` when present,
+  falls back to `lint.tcl`. Soft-skips with exit 0 when neither tool is on
+  the host so the runner stays usable on dev machines; pass
+  `-StrictMissingTool` to convert that into a hard failure.
+- `scripts/run_cdc.ps1` -- thin wrapper around `cdc.tcl` with the same
+  Vivado-discovery and soft-skip pattern as `run_vivado_synth.ps1`.
+- `scripts/run_ci.ps1` -- chains `run_iverilog.ps1` -> `run_lint.ps1` ->
+  `run_cdc.ps1`. Runs every stage by default so failures stay visible end
+  to end; exits with the first non-zero stage exit code. Pass `-FailFast`
+  to abort at the first failure.
+
+Problem encountered: the initial Tcl scripts used `puts "[lint] ..."` and
+`puts "[cdc] ..."` as log prefixes. Tcl interprets `[ ... ]` inside a
+double-quoted string as command substitution, not as literal characters.
+Vivado happens to provide a built-in `lint` command, so `lint.tcl`
+silently swallowed the prefix and continued; `cdc.tcl` hard-failed with
+`invalid command name "cdc"` because no such command exists in the
+interpreter and the substitution short-circuits the surrounding script.
+
+Fix: escape the brackets as `puts "\[lint\] ..."` and `puts "\[cdc\] ..."`
+so they render as literal characters and the interpreter never tries to
+execute `lint` or `cdc` as a command.
+
+Result: `run_ci.ps1` end-to-end PASS -- 25+ iverilog test benches green,
+451 methodology checks (all severity `Warning`, no `Error`), and a
+single-clock-domain `Clean` classification from `report_clock_interaction`.
+The end-to-end run was the missing piece flagged in the original Stage 7
+evidence note; a rerun confirmed that `throw` under
+`$ErrorActionPreference = "Stop"` in a child PowerShell process surfaces
+as exit code `1` to the parent, so `run_iverilog`'s `FAIL` detection
+path also fails the chained CI correctly.
+
+### 15.2 Stage 11 -- QAT-aware fine-tuning with PTQ export
+
+What shipped:
+
+- `python/qat_fake_quant.py` -- `SymmetricInt8FakeQuant` module. Per-tensor
+  symmetric INT8 (zero point 0, scale = `max_abs / 127`) with EMA-tracked
+  running `max_abs` for activations, on-the-fly scale for weights, and a
+  straight-through estimator on the backward pass.
+- `python/models/tiny_csi_cnn.py` -- `HWTcnCSI.enable_qat()` installs
+  activation and weight fake-quants at every boundary that PTQ measures.
+  When `qat_mode = False` the forward path is bit-identical to the previous
+  implementation; the `features` dict still stores pre-fake-quant tensors
+  so downstream PTQ sees raw FP32 values.
+- `python/qat_train.py` -- loads an FP32 init checkpoint, calls
+  `enable_qat`, fine-tunes with `lr = 1e-4`, saves checkpoints with the
+  `_qat_*` keys separated out so downstream tools can `load_state_dict`
+  the FP32 view directly.
+- `configs/ut_har_hw_tcn_csi_qat.yaml`, `scripts/run_qat.ps1` -- runner
+  chaining 3-seed QAT fine-tune -> `quantize_ptq` -> `golden_int8`.
+
+Approach decision (the framing problem): the original plan called for
+`torch.ao.quantization.prepare_qat`. The default `fbgemm` qconfig is
+per-channel weights + asymmetric activations + `reduce_range`, which
+contradicts the **PTQ contract that anchors the bit-exact RTL flow**:
+per-tensor symmetric INT8 with zero point fixed at 0 and scale =
+`max_abs / 127`. Building a custom `QConfig` on top of `fbgemm` AND
+extracting trained scales back out of the converted quantized graph for
+the existing `quantize_ptq` export would have been more invasive than
+hand-rolling the fake-quant. Switched explicitly to **"QAT-aware
+fine-tuning with PTQ export"**: train with the hand-rolled fake-quant
+injecting quantization noise during the forward, then run the unchanged
+`python.quantize_ptq` pipeline on the trained FP32 weights. The bit-exact
+RTL contract is preserved automatically because the export math never
+moves.
+
+Problem encountered (checkpoint round trip): a trained QAT model's
+`state_dict()` carries `_qat_act_fq.*` and `_qat_weight_fq.*` running-stat
+buffers. `python.quantize_ptq` constructs a fresh `HWTcnCSI` without
+calling `enable_qat()` and uses `load_state_dict(strict=True)`. The
+unknown buffer keys would raise `RuntimeError` and fail PTQ before
+calibration even started.
+
+Fix: at checkpoint save time, split the `state_dict()` into an `fp32`
+view (filtered to exclude `_qat_*` keys) and a `qat_buffers` view.
+`model_state_dict` in the saved checkpoint holds only the FP32 view, so
+downstream tools see the same shape as a plain FP32 checkpoint. The
+`qat_buffers_state_dict` key keeps the running stats so a future
+QAT-resume can re-load both views.
+
+Problem encountered (PowerShell parser): `scripts/run_qat.ps1` originally
+threw with `throw "FP32 init checkpoint missing for seed=$seed: $fp32Ckpt"`.
+PowerShell parses `$seed:` as a drive-namespace reference
+(`InvalidVariableReferenceWithDrive`) and fails to parse the script
+before it can even run, surfacing as exit code 1 from the background
+runner with no useful prior output.
+
+Fix: disambiguate the variable from the trailing colon with
+`${seed}:` syntax. Re-parse with
+`[System.Management.Automation.PSParser]::Tokenize` returns clean.
+
+Result: 3-seed (42 / 52 / 62) x 20-epoch QAT, INT8 test set mean = **0.8847**
+(target 0.8820, **PASS**), `+3.54 pp` over the existing FP32-PTQ
+multi-seed baseline 0.8493. Per seed: 42 = 0.9000, 52 = 0.8840, 62 = 0.8700.
+The seed-42 QAT artifacts were used to regenerate
+`tb/vectors/hw_tcn_csi/`, and `tb_hw_tcn_csi_top_mc_seq` reported
+`PASS samples=4`, confirming the bit-exact RTL contract survives the QAT
+path.
+
+### 15.3 Stage 10 -- Unknown class + per-class FPR
+
+What shipped:
+
+- `python/data_prep/synthesize_noactivity.py` -- generates an 8th class
+  per UT-HAR split.
+- `python/datasets/ut_har_unknown.py` -- `UTHARUnknownDataset` wraps
+  `UTHARDataset` and concatenates the synthetic class-7 samples.
+- `python/utils.py` -- new `per_class_fpr_fnr(matrix)` helper; populated
+  into the metrics dict returned by `evaluate_model`.
+- `python/evaluate.py` -- new `--report_fpr_on_class N` flag that prints
+  per-class FPR and FNR for the requested class index.
+- `configs/ut_har_hw_tcn_csi_unknown.yaml`, `scripts/run_ut_har_unknown.ps1`.
+
+Problem encountered (design choice): the plan literally said
+"static segments + Gaussian noise". The naive interpretation -- take
+quiet UT-HAR samples and add noise in place to mint class-7 versions --
+creates a label conflict at training time: the same quiet sample appears
+once with its original activity label AND once with the synthesized
+class-7 label. The model would fight itself at near-duplicate inputs.
+
+Fix: use the quietest 10 % of training samples only as a **statistical
+basis** -- fit per-channel mean and standard deviation across that
+subset, then draw entirely new tensors from those per-channel Gaussians.
+The original UT-HAR samples are never relabelled. The synthetic file tree
+lives at `data/UT_HAR_unknown/{split}_{data,label}.npy` and is regenerated
+deterministically from a seed, so the 44 MB synthetic dataset is
+intentionally left out of git (anyone who clones reproduces it with a
+one-line script invocation).
+
+Problem encountered (project gitignore policy): the standalone training
+artifact dirs `reports/accuracy/*/` and `reports/quantization/*/` are
+gitignored at the file-glob level (the multi-seed pipeline writes to
+`reports/multiseed/` precisely to keep its per-seed artifacts trackable).
+The Stage 10 checkpoint, `weights_int8.npz`, and metrics JSON files are
+therefore not in git history.
+
+Fix: kept the evidence inside `reports/accuracy/stage10_unknown.md`,
+which captures the FPR / FNR per class table directly. Anyone who needs
+to verify the numbers reruns `scripts/run_ut_har_unknown.ps1` and the
+pipeline regenerates synth -> train -> eval -> PTQ -> INT8 golden in a
+single shot.
+
+Result on seed 42, FP32 test split (550 samples; 50 synthetic unknown vs
+500 known): `test_acc = 0.8764`, `test_macro_f1 = 0.8437`,
+`FPR_class7 = 0.0000`, `FNR_class7 = 0.0000`. INT8 PTQ + golden eval:
+`int8_acc = 0.8727`, agreement with FP32 prediction 0.9727 (`-0.4 pp`
+quantization loss). The 0 % FPR is an optimistic lower bound -- the
+synthetic distribution is statistically separable from real CSI, so the
+hard rejection case waits for Stage 12 captures.
+
+### 15.4 Stage 13 -- INT8 sliding-window replay demo
+
+What shipped:
+
+- `python/demo/replay_demo.py` -- drives
+  `python.golden_int8.Int8HWTcnCSIGolden` over a sliding window across a
+  CSI stream (real CSV via `--csi_file`, or a synthesized stream built
+  from concatenated test-set samples).
+- `scripts/run_replay_demo.ps1` -- orchestration wrapper, default output
+  is `reports/demo/replay_<timestamp>.gif`.
+
+Renders a 3-panel figure: ground-truth class colour band (top), per-channel
+mean `|CSI|` trace (middle, for visual context), and INT8 golden predicted
+class colour band (bottom). The committed demo output is
+`reports/demo/replay_qat_seed42.gif`. GIF rendering uses
+`matplotlib.animation.PillowWriter` with 40 frames at 10 fps over a
+left-to-right reveal of the stream.
+
+Problem encountered: the first implementation read
+`out["logits"]` after `golden.forward()`. Reading the golden source
+showed the actual output keys are `logits_int8` (raw INT8 codes) and
+`logits_dequant` (FP32-rescaled). The wrong key would have raised
+`KeyError` on first invocation.
+
+Fix: read `out["logits_int8"]` and argmax over `dim = -1`. The INT8
+logits are order-preserving for argmax even before dequantization, so
+this is also slightly faster.
+
+Result: 12 random test samples concatenated to a 3000-time-step stream,
+56 windows at stride 50, window-center agreement vs ground truth =
+44 / 56 = **78.6 %**. The 12 mismatches are at sample-boundary windows
+that straddle two activities, which is the expected behaviour for this
+synthetic stream. A continuous ESP32-captured stream (Stage 12) will
+remove the 250-step discontinuities and is the natural next milestone
+for this demo.
+
+### 15.5 Stage 6 -- Power matrix completion
+
+What shipped: full 4-row PPA matrix with both synth and routed power
+columns at `reports/synthesis/ppa_matrix.{csv,md}`. Each
+`reports/ppa_matrix/stage4_*/` directory carries the full set of
+`utilization*.rpt`, `timing_summary*.rpt`, `power*.rpt`, and
+`run_meta.json` files. Vivado DCPs and stdout logs in those directories
+remain gitignored.
+
+Problem encountered: the initial Stage 6 commit `7e8642f` could not
+complete the full 4-run matrix because Vivado batch hung mid-run on this
+host -- the first full-matrix attempt stalled in synthesis, and a later
+checkpoint-only power pass stalled while opening the S25 routed
+checkpoint. The committed matrix carried real power numbers only for
+`35T COST` synth + routed and `S25 COST` synth, with the remaining rows
+marked as missing inside `reports/synthesis/stage6_power.md`.
+
+Fix: rerun `scripts/run_ppa_matrix.ps1` end to end after the host had been
+idle. The second attempt completed all four configs sequentially without
+a stall -- no code change was required. The matrix was then
+re-aggregated with `python -m python.aggregate_ppa_matrix`, and the
+"missing rows" paragraph in `stage6_power.md` was replaced with the
+completed table below.
+
+| tag | profile | LUT | routed_WNS (ns) | routed_dyn (mW) | routed_static (mW) | clean |
+| --- | --- | ---: | ---: | ---: | ---: | :---: |
+| stage4_cost_35t | COST | 8003 | 0.261 | 120 | 72 | yes |
+| stage4_cost_s25 | COST | 7942 | 0.106 | 122 | 62 | yes |
+| stage4_perf_35t | PERF | 8286 | -8.817 | 246 | 72 | no |
+| stage4_perf_s25 | PERF | 8263 | -8.632 | 248 | 62 | no |
+
+Two routed-clean rows (both COST profiles at 20 ns). PERF at 10 ns is
+infeasible on both parts and is retained as portfolio context only: the
+dynamic power doubles vs COST (matching the doubled clock rate), with no
+functional advantage when timing fails.
+
+### 15.6 Still missing after this iteration
+
+- **Stage 9 cross-dataset** (NTU-Fi-HumanID or SignFi): blocked on which
+  second dataset to commit to and on whether that dataset is on the build
+  host. Plan W3 calls for a loader, config, runner, and a
+  `reports/comparison/ntu_fi_hw_tcn.md` row.
+- **Stage 12 ESP32 capture**: blocked on physical hardware. The capture
+  script (`scripts/capture_esp32_csi.ps1`) and stub
+  `data/captured/README.md` are in the working tree but no real capture
+  file is recorded yet. Once a capture exists, `replay_demo.py` already
+  accepts it via `--csi_file`.
+- **Stage 14 Bitstream + minimal firmware**: depends on Stage 5 AXI
+  wrapper (already in) and on a board-integration IPI block design +
+  bitstream build. Not started.
+- **100 MHz stretch** for routed timing closure: the COST / 20 ns
+  production target is met. The 10 ns stretch is not -- the PERF rows
+  above quantify the gap (-8.x ns WNS).
