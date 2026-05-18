@@ -1,9 +1,9 @@
-﻿Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 -------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version     : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date             : Sun May 17 03:15:20 2026
+| Date             : Sun May 17 22:38:00 2026
 | Host             : DESKTOP-Q91GH89 running 64-bit major release  (build 9200)
-| Command          : report_power -file C:/Users/Howie/Desktop/qhar_accel/reports/ppa_matrix/stage4_cost_35t/power_routed.rpt
+| Command          : report_power -file C:/Users/Howie/Desktop/qhar_accel/reports/implementation/power_routed.rpt
 | Design           : hw_tcn_csi_top_mc_seq_impl
 | Device           : xc7a35tcpg236-1
 | Design State     : routed
@@ -178,3 +178,5 @@ Table of Contents
 |     u_stem_req             |     0.006 |
 |     u_stem_w_mem           |     0.004 |
 +----------------------------+-----------+
+
+

@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Fri May 15 22:12:45 2026
+| Date         : Sun May 17 22:33:11 2026
 | Host         : DESKTOP-Q91GH89 running 64-bit major release  (build 9200)
 | Command      : report_utilization -file C:/Users/Howie/Desktop/qhar_accel/reports/synthesis/utilization.rpt
 | Design       : hw_tcn_csi_top_mc_seq_impl

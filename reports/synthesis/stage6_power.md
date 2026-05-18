@@ -19,14 +19,39 @@ existing Stage 4 checkpoints.
 | stage4_cost_35t | power_routed.rpt | 192.0 | 120.0 | 72.0 | 1.0 | 6.0 |
 | stage4_cost_s25 | power.rpt | 187.0 | 125.0 | 62.0 | 1.0 | 8.0 |
 
-## Matrix Status
+## Matrix Status (complete)
 
-`reports/synthesis/ppa_matrix.md` now includes power columns. The available
-reports populate the 35T COST routed row and the S25 COST synth row. The
-remaining rows are marked with missing power report status until Vivado can
-regenerate the full matrix with the Stage 6 flow.
+`reports/synthesis/ppa_matrix.{md,csv}` is now populated for all four runs
+({COST, PERF} x {35T, S25}) with both synth and routed power columns.
+Two runs are routed-clean (both COST profiles at 20 ns); the PERF runs at
+10 ns do not meet timing (-8.x WNS) and so their routed power figures
+reflect an unfeasible operating point retained for portfolio context
+rather than as a production target.
 
-Vivado batch was unstable during this run: a full `run_ppa_matrix.ps1` restart
-stalled in the first synthesis, and a later checkpoint-only power run stalled
-while opening the S25 routed checkpoint. The generated 35T COST power reports
-are valid and parser-covered; no DCP/log artifacts are part of this checkpoint.
+| tag | profile | LUT | routed_WNS (ns) | routed_dyn (mW) | routed_static (mW) | routed_clean |
+| --- | --- | ---: | ---: | ---: | ---: | :---: |
+| stage4_cost_35t | COST | 8003 | 0.261 | 120 | 72 | yes |
+| stage4_cost_s25 | COST | 7942 | 0.106 | 122 | 62 | yes |
+| stage4_perf_35t | PERF | 8286 | -8.817 | 246 | 72 | no |
+| stage4_perf_s25 | PERF | 8263 | -8.632 | 248 | 62 | no |
+
+The earlier Vivado batch instability that prevented a full matrix at
+initial Stage 6 landing has been resolved: this run completed all four
+synth + impl + power passes sequentially without a stall.
+
+All per-run dynamic / static / IO / clock numbers are in
+`reports/synthesis/ppa_matrix.{md,csv}` (synth_* and routed_* columns).
+Raw Vivado `power.rpt` and `power_routed.rpt` are archived under each
+`reports/ppa_matrix/stage4_*/` directory if cross-referencing the totals
+or signal-class breakdown is needed.
+
+## Observations
+
+- COST profile (20 ns clock): both parts routed-clean. Routed dynamic
+  power lands in the 120-122 mW band; static 62 mW (S25) vs 72 mW (35T).
+- PERF profile (10 ns clock): not feasible on either part (WNS ~ -8.x ns).
+  Dynamic power roughly doubles vs COST (246-248 mW routed) and clock
+  power roughly doubles as well, which matches the doubled clock rate.
+- Across both profiles, S25 saves ~10 mW static vs 35T at near-equal
+  dynamic power; the trade-off is the marginally tighter routed WNS on
+  COST (0.106 ns vs 0.261 ns).
