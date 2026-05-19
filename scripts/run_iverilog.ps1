@@ -52,6 +52,9 @@ Invoke-Sim $Vvp (Join-Path $BuildDir "tb_mac4_int8.vvp") (Join-Path $LogDir "tb_
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_bram_sp_pack4_i8.vvp"), "rtl\bram_sp_pack4_i8.v", "tb\verilog\tb_bram_sp_pack4_i8.v") (Join-Path $LogDir "tb_bram_sp_pack4_i8_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_bram_sp_pack4_i8.vvp") (Join-Path $LogDir "tb_bram_sp_pack4_i8_sim.log")
 
+Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_qhar_axis_tid_injector.vvp"), "rtl\qhar_axis_tid_injector.v", "tb\verilog\tb_qhar_axis_tid_injector.v") (Join-Path $LogDir "tb_qhar_axis_tid_injector_compile.log")
+Invoke-Sim $Vvp (Join-Path $BuildDir "tb_qhar_axis_tid_injector.vvp") (Join-Path $LogDir "tb_qhar_axis_tid_injector_sim.log")
+
 Invoke-Logged $Iverilog @("-g2012", "-I", "rtl", "-o", (Join-Path $BuildDir "tb_sat_int8.vvp"), "rtl\sat_int8.v", "tb\verilog\tb_sat_int8.v") (Join-Path $LogDir "tb_sat_int8_compile.log")
 Invoke-Sim $Vvp (Join-Path $BuildDir "tb_sat_int8.vvp") (Join-Path $LogDir "tb_sat_int8_sim.log")
 

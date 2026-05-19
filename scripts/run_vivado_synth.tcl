@@ -87,6 +87,7 @@ set rtl_files [list \
     [file join $rtl_dir "qhar_axi_lite_regs.v"] \
     [file join $rtl_dir "qhar_axi_stream_in.v"] \
     [file join $rtl_dir "qhar_axi_stream_weight.v"] \
+    [file join $rtl_dir "qhar_axis_tid_injector.v"] \
     [file join $rtl_dir "hw_tcn_csi_top_axi.v"] \
     [file join $rtl_dir "qhar_top.v"] \
     [file join $rtl_dir "qhar_tiny_int8_top.v"] \
