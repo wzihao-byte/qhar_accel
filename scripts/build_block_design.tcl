@@ -6,9 +6,16 @@
 set script_dir [file dirname [file normalize [info script]]]
 set repo_root [file normalize [file join $script_dir ".."]]
 
-foreach arg $argv {
+set valid_arg_keys {PROJECT_DIR REPORT_DIR PART BOARD_PART DESIGN_NAME CLOCK_PERIOD_NS JOBS}
+for {set idx 0} {$idx < [llength $argv]} {incr idx} {
+    set arg [lindex $argv $idx]
     if {[regexp {^([^=]+)=(.*)$} $arg -> key value]} {
-        set $key $value
+        if {[lsearch -exact $valid_arg_keys $key] >= 0} {
+            set $key $value
+        }
+    } elseif {[lsearch -exact $valid_arg_keys $arg] >= 0 && ($idx + 1) < [llength $argv]} {
+        incr idx
+        set $arg [lindex $argv $idx]
     }
 }
 
@@ -25,6 +32,10 @@ if {![info exists BOARD_PART]} { set BOARD_PART "tul.com.tw:pynq-z2:part0:1.0" }
 if {![info exists DESIGN_NAME]} { set DESIGN_NAME "qhar_pynq_z2" }
 if {![info exists CLOCK_PERIOD_NS]} { set CLOCK_PERIOD_NS "20.0" }
 if {![info exists JOBS]} { set JOBS "4" }
+
+if {[llength [get_parts -quiet $PART]] == 0} {
+    error "Requested PART=$PART is not available in this Vivado installation. Install the matching Zynq-7000 device support or pass a supported part."
+}
 
 file mkdir $PROJECT_DIR
 file mkdir $REPORT_DIR
