@@ -121,6 +121,13 @@ data/captured/**/*.npy
 !data/captured/README.md
 tight_setup_hold_pins.txt
 
+# Generated baremetal firmware artifacts
+firmware/qhar_pynq_z2/qhar_weights.c
+firmware/qhar_pynq_z2/build/
+firmware/qhar_pynq_z2/*.elf
+firmware/qhar_pynq_z2/*.bin
+firmware/qhar_pynq_z2/lscript.ld
+
 # Misc
 .env
 .env.local
