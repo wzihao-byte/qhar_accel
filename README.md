@@ -77,6 +77,17 @@ The current local attempt is recorded in
 it reached Vivado startup but was blocked by missing local Zynq-7020 device
 support.
 
+The Cortex-A9 hello-world that drives the bitstream lives under
+`firmware/qhar_pynq_z2/`. See
+[firmware/qhar_pynq_z2/README.md](firmware/qhar_pynq_z2/README.md) for the
+weight-embed script, both supported build flows (Vitis Unified CMake and
+standalone `cmake` with the Xilinx embedded toolchain), and the expected UART
+output. The firmware exposes only what an IP evaluator needs to confirm the
+end-to-end inference loop runs bit-exact against
+`tb/vectors/hw_tcn_csi/logits_int8_sample_0.hex`; production driver layers,
+interrupts, scatter-gather DMA, and live data ingestion are documented as
+customer-side work in `docs/risk_and_limitations.md`.
+
 ## 3. Workflow
 
 The pipeline is linear: dataset preparation, FP32 training, INT8

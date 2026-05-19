@@ -94,10 +94,16 @@ It does not include:
 - a product SDK
 - a production device driver
 - a DMA engine or DDR controller
-- bitstream generation for a specific reference board
 - RF capture firmware for every customer chipset
 - multi-device domain adaptation automation
 - ASIC DFT, scan, STA signoff, or physical implementation collateral
+
+A PYNQ-Z2 reference block design and a polled Cortex-A9 baremetal hello-world
+firmware are provided (`scripts/build_block_design.tcl`,
+`scripts/build_bitstream.ps1`, `firmware/qhar_pynq_z2/`). They are intended as
+auditable reference material, not a productized SDK; the host build still
+requires a Vivado installation with Zynq-7000 (`xc7z020clg400-1`) device
+support installed.
 
 ## Customer Responsibilities
 
@@ -125,5 +131,7 @@ The following are deferred to Phase 6 or later:
 - ESP32 cross-device inference closure
 - product-grade unknown/no-activity policy across environments
 - 100 MHz timing closure
-- reference-board bitstream and firmware demo
 - production SDK, monitoring, and lifecycle tooling
+- recorded board-level demo video (reference design and firmware exist in
+  `firmware/qhar_pynq_z2/`; live capture requires a Vivado install with
+  Zynq-7000 device support)

@@ -32,6 +32,7 @@ CSI tensor [C,T]
 - [Reference board decision](../reference_board_decision.md)
 - [Vivado PPA matrix](../../reports/synthesis/ppa_matrix.md)
 - [NTU-Fi cross-dataset evidence](../../reports/comparison/ntu_fi_hw_tcn.md)
+- [PYNQ-Z2 reference firmware](../../firmware/qhar_pynq_z2/README.md)
 
 ## Demo Artifact
 

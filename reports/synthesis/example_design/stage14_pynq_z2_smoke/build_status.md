@@ -26,3 +26,10 @@ already includes that part.
 The Tcl argument parser was updated after this run to accept both
 `KEY=VALUE` and `KEY VALUE` forms, because `vivado.bat` displayed the
 PowerShell `-tclargs` list as paired key/value tokens in the log.
+
+The Cortex-A9 hello-world firmware that consumes the eventual bitstream is
+unblocked and audit-ready under `firmware/qhar_pynq_z2/`. It compiles against
+any Vitis platform exporting the standalone BSP for this block design, so a
+machine with the missing Zynq-7000 device pack can produce both the
+bitstream and the matching `.elf` from this commit without further code
+changes.
