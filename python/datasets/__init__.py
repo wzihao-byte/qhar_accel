@@ -8,12 +8,13 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
+from .ntu_fi import NTUFiHARDataset
 from .synthetic_csi import SyntheticCSIDataset
 from .ut_har import UTHARDataset
 from .ut_har_unknown import UTHARUnknownDataset
 
 
-DatasetName = Literal["ut_har", "ut_har_unknown", "synthetic"]
+DatasetName = Literal["ut_har", "ut_har_unknown", "ntu_fi_har", "synthetic"]
 
 
 def get_dataloaders(
@@ -50,9 +51,15 @@ def get_dataloaders(
             split: UTHARUnknownDataset(data_root=data_root, split=split, seed=seed)
             for split in ("train", "val", "test")
         }
+    elif normalized_name == "ntu_fi_har":
+        datasets = {
+            split: NTUFiHARDataset(data_root=data_root, split=split, seed=seed)
+            for split in ("train", "val", "test")
+        }
     else:
         raise ValueError(
-            f"Unsupported dataset_name '{dataset_name}'. Expected 'ut_har', 'ut_har_unknown', or 'synthetic'."
+            f"Unsupported dataset_name '{dataset_name}'. Expected 'ut_har', "
+            "'ut_har_unknown', 'ntu_fi_har', or 'synthetic'."
         )
 
     generator = torch.Generator()
@@ -91,6 +98,7 @@ def _seed_worker(worker_id: int) -> None:
 
 
 __all__ = [
+    "NTUFiHARDataset",
     "SyntheticCSIDataset",
     "UTHARDataset",
     "UTHARUnknownDataset",

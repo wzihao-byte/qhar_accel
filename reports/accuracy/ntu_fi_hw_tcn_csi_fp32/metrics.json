@@ -1,0 +1,76 @@
+{
+  "best_epoch": 5,
+  "best_val_metrics": {
+    "accuracy": 1.0,
+    "loss": 0.08771582754949729,
+    "macro_f1": 1.0,
+    "num_samples": 96,
+    "per_class": {
+      "0": {
+        "fn": 0,
+        "fnr": 0.0,
+        "fp": 0,
+        "fpr": 0.0,
+        "support_negative": 80,
+        "support_positive": 16,
+        "tp": 16
+      },
+      "1": {
+        "fn": 0,
+        "fnr": 0.0,
+        "fp": 0,
+        "fpr": 0.0,
+        "support_negative": 80,
+        "support_positive": 16,
+        "tp": 16
+      },
+      "2": {
+        "fn": 0,
+        "fnr": 0.0,
+        "fp": 0,
+        "fpr": 0.0,
+        "support_negative": 80,
+        "support_positive": 16,
+        "tp": 16
+      },
+      "3": {
+        "fn": 0,
+        "fnr": 0.0,
+        "fp": 0,
+        "fpr": 0.0,
+        "support_negative": 80,
+        "support_positive": 16,
+        "tp": 16
+      },
+      "4": {
+        "fn": 0,
+        "fnr": 0.0,
+        "fp": 0,
+        "fpr": 0.0,
+        "support_negative": 80,
+        "support_positive": 16,
+        "tp": 16
+      },
+      "5": {
+        "fn": 0,
+        "fnr": 0.0,
+        "fp": 0,
+        "fpr": 0.0,
+        "support_negative": 80,
+        "support_positive": 16,
+        "tp": 16
+      }
+    }
+  },
+  "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\accuracy\\ntu_fi_hw_tcn_csi_fp32\\checkpoint_best.pt",
+  "device": "cpu",
+  "final_epoch": {
+    "epoch": 50,
+    "is_best": 0,
+    "train_loss": 0.0003816574066323006,
+    "val_accuracy": 1.0,
+    "val_loss": 0.0003160243892731766,
+    "val_macro_f1": 1.0
+  },
+  "selection_metric": "val_macro_f1"
+}
