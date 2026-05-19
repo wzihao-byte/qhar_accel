@@ -67,6 +67,12 @@ against the same exported corpus. It loads inputs, weights, biases, and all
 requantization constants through `cfg_*`, then checks all seven INT8 logits and
 the argmax class for four sample vectors.
 
+`tb_hw_tcn_csi_top_mc_seq.v` verifies the synthesis-oriented sequenced
+BRAM-engine top against the same HWTcnCSI corpus.
+
+`tb_hw_tcn_csi_top_axi.v` verifies the AXI4-Lite control/status path and the
+AXI4-Stream input/weight loaders around `hw_tcn_csi_top_mc_seq`.
+
 ## Level 2.5: Tiny INT8 Top Integration Test
 
 `tb_qhar_tiny_int8_top.v` is an integration test for the fully quantized
@@ -142,19 +148,28 @@ The script runs the existing tests:
 
 ```text
 tb_mac_unit
+tb_mac4_int8
+tb_bram_sp_pack4_i8
 tb_fc_engine
 tb_conv1d_engine
 tb_conv1d_engine_mc
+tb_conv1d_engine_mc_pack4
+tb_conv1d_engine_mc_pack4_lb
+tb_conv1d_engine_mc_pack4_lb_lanes2
 tb_depthwise_conv1d_engine_mc
 tb_pointwise_conv1d_engine_mc
 tb_gap_engine_mc
 tb_qhar_top
 tb_qhar_tiny_int8_top
 tb_qhar_tiny_int8_top_mc
+tb_qhar_tiny_int8_top_mc_golden
+tb_qhar_tiny_int8_top_mc_cost
 tb_hw_tcn_csi_block1
 tb_hw_tcn_csi_block2
 tb_hw_tcn_csi_block3
 tb_hw_tcn_csi_top_mc
+tb_hw_tcn_csi_top_mc_seq
+tb_hw_tcn_csi_top_axi
 ```
 
 and the HWTcnCSI-support tests:

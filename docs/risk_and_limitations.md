@@ -41,7 +41,8 @@ Reported UT-HAR HWTcnCSI reference numbers are:
 
 Production accuracy must be measured on the customer's target devices and
 deployment conditions. No claim is made here for homes, offices, multi-person
-scenes, pets, router relocation, day-to-day drift, or regulatory RF variants.
+scenes, non-target movement, router relocation, day-to-day drift, or
+regulatory RF variants.
 
 ## Performance And Timing Envelope
 

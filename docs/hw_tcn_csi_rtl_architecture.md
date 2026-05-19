@@ -73,14 +73,14 @@ ReLU clamps negative INT8 values to zero
 The exported hardware formula is:
 
 ```text
-y_int8 = sat_int8((acc_int32 * M) >>> S)
+y_int8 = sat_int8(((acc_int32 * M) + 2^(S-1)) >>> S)
 ```
 
 HWTcnCSI adds one scale-aligned residual operation:
 
 ```text
-y_int8 = sat_int8(((left_int8  * M_left)  >>> S_left) +
-                  ((right_int8 * M_right) >>> S_right))
+y_int8 = sat_int8((((left_int8  * M_left)  + 2^(S_left-1))  >>> S_left) +
+                  (((right_int8 * M_right) + 2^(S_right-1)) >>> S_right))
 ```
 
 The new `residual_add_requant_int8` module implements this primitive. For the
@@ -164,7 +164,9 @@ synthesis wrapper.
 | `depthwise_conv1d_engine_mc` | exists | BRAM-port multi-cycle dilated depthwise engine |
 | `pointwise_conv1d_engine_mc` | exists | BRAM-port multi-cycle 1x1 channel mixer |
 | `hw_tcn_csi_top_mc` | functional first cut | Runtime-loadable full HWTcnCSI top for end-to-end golden-vector closure |
-| `hw_tcn_csi_top_mc_synth` | first wrapper exists | Observable synthesis entry for the functional top |
+| `hw_tcn_csi_top_mc_seq` | exists | Sequenced BRAM-engine HWTcnCSI top used by current synthesis and AXI shell |
+| `hw_tcn_csi_top_mc_seq_synth` / `impl` | exists | Observable synthesis/implementation entries for Vivado PPA runs |
+| `hw_tcn_csi_top_axi` | exists | AXI4-Lite + AXI4-Stream integration shell around the sequenced top |
 
 The unit-test-style `depthwise_conv1d` and `pointwise_conv1d` modules should
 remain as arithmetic references. The synthesis path should use BRAM-port
@@ -266,14 +268,14 @@ banked reads.
 4. Full top simulation
    - done: runtime-loadable functional `hw_tcn_csi_top_mc`
    - done: four UT-HAR sample vectors with exact INT8 logit/class match
-   - next: replace behavioral full-top internals with sequenced BRAM engines
+   - done: sequenced BRAM-engine `hw_tcn_csi_top_mc_seq`
+   - done: AXI shell `hw_tcn_csi_top_axi`
 
 5. Vivado evidence
-   - first wrapper exists: `hw_tcn_csi_top_mc_synth`
-   - synthesis probe done: behavioral full-top internals expand to an impractical netlist
-   - next: replace internals with a sequenced BRAM-engine controller
-   - report LUT, FF, DSP, BRAM, WNS/TNS, estimated cycle count
-   - run at least two profiles: COST and PERF
+   - done: sequenced synthesis and implementation wrappers
+   - done: COST and PERF profiles on 35T and S25 parts
+   - done: routed COST timing-clean at 50 MHz on both measured parts
+   - retained: PERF 100 MHz reports as non-timing-clean comparison data
 
 ## Commercial IP Evidence Package
 
@@ -290,9 +292,10 @@ should answer four questions:
 The strongest near-term sales story is not "finished chip." It is "verified
 hardware-aware CSI-HAR inference IP with a reproducible RTL evidence trail."
 
-## Current Next Steps
+## Current Status
 
-The immediate engineering sequence is:
+The original HWTcnCSI RTL closure sequence has reached the Phase 4/5 evidence
+stage:
 
 1. Add HWTcnCSI-specific vector/weight export for all layers. Done:
    `scripts/run_export_hw_tcn_vectors.ps1` writes `tb/vectors/hw_tcn_csi`.
@@ -303,5 +306,13 @@ The immediate engineering sequence is:
 5. Build HWTcnCSI block-level tests for block1, block2, and block3. Done:
    `tb_hw_tcn_csi_block.v` reports zero mismatches for all four exported samples.
 6. Assemble `hw_tcn_csi_top_mc`. First functional closure done:
-   `tb_hw_tcn_csi_top_mc.v` passes four exported samples. Next cut is the
-   synthesis-oriented controller using the verified BRAM engines.
+   `tb_hw_tcn_csi_top_mc.v` passes four exported samples.
+7. Assemble the sequenced synthesis-oriented top. Done:
+   `hw_tcn_csi_top_mc_seq` is regression-tested and is the basis for current
+   Vivado PPA evidence.
+8. Add the AXI shell. Done:
+   `hw_tcn_csi_top_axi` wraps AXI4-Lite control/status and AXI4-Stream input
+   and weight loading.
+9. Package Phase 5 documentation. In progress:
+   `ip_interface_spec.md`, `risk_and_limitations.md`, and
+   `commercial_summary.md` document the evaluation boundary.
