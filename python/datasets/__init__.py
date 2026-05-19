@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
+from .esp32_csi import ESP32CSIFrame, ESP32CSIRecording, load_esp32_csi_csv
 from .ntu_fi import NTUFiHARDataset
 from .synthetic_csi import SyntheticCSIDataset
 from .ut_har import UTHARDataset
@@ -98,9 +99,12 @@ def _seed_worker(worker_id: int) -> None:
 
 
 __all__ = [
+    "ESP32CSIFrame",
+    "ESP32CSIRecording",
     "NTUFiHARDataset",
     "SyntheticCSIDataset",
     "UTHARDataset",
     "UTHARUnknownDataset",
     "get_dataloaders",
+    "load_esp32_csi_csv",
 ]

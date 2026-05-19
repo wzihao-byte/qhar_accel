@@ -1,0 +1,37 @@
+menu "QHAR raw CSI"
+
+choice QHAR_CSI_ROLE
+    prompt "Board role"
+    default QHAR_CSI_ROLE_RX
+
+    config QHAR_CSI_ROLE_RX
+        bool "RX AP: emit CSI_DATA over USB serial"
+
+    config QHAR_CSI_ROLE_TX
+        bool "TX STA: connect to RX AP and generate UDP traffic"
+endchoice
+
+config QHAR_CSI_WIFI_SSID
+    string "Capture Wi-Fi SSID"
+    default "QHAR_CSI"
+
+config QHAR_CSI_WIFI_PASSWORD
+    string "Capture Wi-Fi password"
+    default ""
+
+config QHAR_CSI_WIFI_CHANNEL
+    int "Capture Wi-Fi channel"
+    range 1 13
+    default 6
+
+config QHAR_CSI_UDP_PORT
+    int "UDP traffic port"
+    range 1 65535
+    default 3333
+
+config QHAR_CSI_TX_INTERVAL_MS
+    int "TX UDP interval in ms"
+    range 1 1000
+    default 20
+
+endmenu
