@@ -1,0 +1,17 @@
+dataset:
+  name: ut_har
+  data_root: data
+  num_classes: 7
+  channels: 90
+  time_steps: 250
+model:
+  name: hw_tcn_csi
+train:
+  seed: 42
+  epochs: 50
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0001
+  device: auto
+output:
+  out_dir: reports/multiseed/ut_har_hw_tcn_csi/seed_42/fp32

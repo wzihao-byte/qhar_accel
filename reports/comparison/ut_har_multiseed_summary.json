@@ -3,27 +3,27 @@
     "HWTcnCSI": {
       "agreement_per_seed": [
         {
-          "available": false,
-          "max_abs_logit_error": null,
-          "mean_abs_logit_error": null,
+          "available": true,
+          "max_abs_logit_error": 3.861886978149414,
+          "mean_abs_logit_error": 0.326921284198761,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\int8\\fp32_vs_int8_summary.json",
-          "prediction_agreement": null,
+          "prediction_agreement": 0.982,
           "seed": 42
         },
         {
-          "available": false,
-          "max_abs_logit_error": null,
-          "mean_abs_logit_error": null,
+          "available": true,
+          "max_abs_logit_error": 1.3901567459106445,
+          "mean_abs_logit_error": 0.25629833340644836,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_52\\int8\\fp32_vs_int8_summary.json",
-          "prediction_agreement": null,
+          "prediction_agreement": 0.962,
           "seed": 52
         },
         {
-          "available": false,
-          "max_abs_logit_error": null,
-          "mean_abs_logit_error": null,
+          "available": true,
+          "max_abs_logit_error": 6.099386215209961,
+          "mean_abs_logit_error": 1.5867856740951538,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_62\\int8\\fp32_vs_int8_summary.json",
-          "prediction_agreement": null,
+          "prediction_agreement": 0.856,
           "seed": 62
         }
       ],
@@ -31,279 +31,129 @@
       "estimated_macs": "5092448",
       "fp32_per_seed": [
         {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
+          "accuracy": 0.88,
+          "available": true,
+          "macro_f1": 0.8474435950217025,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\fp32\\test_metrics.json",
           "seed": 42
         },
         {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
+          "accuracy": 0.854,
+          "available": true,
+          "macro_f1": 0.8127499821626964,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_52\\fp32\\test_metrics.json",
           "seed": 52
         },
         {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
+          "accuracy": 0.86,
+          "available": true,
+          "macro_f1": 0.8132842801302858,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_62\\fp32\\test_metrics.json",
           "seed": 62
         }
       ],
       "fp32_summary": {
-        "accuracy_mean": "",
-        "accuracy_std": "",
+        "accuracy_mean": "0.8647",
+        "accuracy_std": "0.0136",
         "estimated_macs": "5092448",
-        "macro_f1_mean": "",
-        "macro_f1_std": "",
+        "macro_f1_mean": "0.8245",
+        "macro_f1_std": "0.0199",
         "max_abs_logit_error_mean": "",
         "max_abs_logit_error_std": "",
         "mean_abs_logit_error_mean": "",
         "mean_abs_logit_error_std": "",
         "model": "HWTcnCSI",
-        "notes": "missing seeds: 42,52,62; no available seeds",
+        "notes": "available",
         "params": "21111",
         "precision": "FP32",
         "prediction_agreement_mean": "",
         "prediction_agreement_std": "",
-        "seeds": "MISSING"
+        "seeds": "42,52,62"
       },
       "int8_per_seed": [
         {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
+          "accuracy": 0.882,
+          "available": true,
+          "macro_f1": 0.8519360902915124,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\int8\\int8_test_metrics.json",
           "seed": 42
         },
         {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
+          "accuracy": 0.856,
+          "available": true,
+          "macro_f1": 0.8126962707983596,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_52\\int8\\int8_test_metrics.json",
           "seed": 52
         },
         {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
+          "accuracy": 0.81,
+          "available": true,
+          "macro_f1": 0.7533125379013718,
           "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_62\\int8\\int8_test_metrics.json",
           "seed": 62
         }
       ],
       "int8_summary": {
-        "accuracy_mean": "",
-        "accuracy_std": "",
+        "accuracy_mean": "0.8493",
+        "accuracy_std": "0.0365",
         "estimated_macs": "5092448",
-        "macro_f1_mean": "",
-        "macro_f1_std": "",
-        "max_abs_logit_error_mean": "",
-        "max_abs_logit_error_std": "",
-        "mean_abs_logit_error_mean": "",
-        "mean_abs_logit_error_std": "",
+        "macro_f1_mean": "0.8060",
+        "macro_f1_std": "0.0497",
+        "max_abs_logit_error_mean": "3.7838",
+        "max_abs_logit_error_std": "2.3556",
+        "mean_abs_logit_error_mean": "0.7233",
+        "mean_abs_logit_error_std": "0.7486",
         "model": "HWTcnCSI",
-        "notes": "missing seeds: 42,52,62; missing summaries: 42,52,62; no available seeds",
+        "notes": "available",
         "params": "21111",
         "precision": "INT8 PTQ",
-        "prediction_agreement_mean": "",
-        "prediction_agreement_std": "",
-        "seeds": "MISSING"
+        "prediction_agreement_mean": "0.9333",
+        "prediction_agreement_std": "0.0677",
+        "seeds": "42,52,62"
       },
       "params": "21111"
-    },
-    "TinyCSIConvNet": {
-      "agreement_per_seed": [
-        {
-          "available": false,
-          "max_abs_logit_error": null,
-          "mean_abs_logit_error": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_42\\int8\\fp32_vs_int8_summary.json",
-          "prediction_agreement": null,
-          "seed": 42
-        },
-        {
-          "available": false,
-          "max_abs_logit_error": null,
-          "mean_abs_logit_error": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_52\\int8\\fp32_vs_int8_summary.json",
-          "prediction_agreement": null,
-          "seed": 52
-        },
-        {
-          "available": false,
-          "max_abs_logit_error": null,
-          "mean_abs_logit_error": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_62\\int8\\fp32_vs_int8_summary.json",
-          "prediction_agreement": null,
-          "seed": 62
-        }
-      ],
-      "config": "configs/ut_har_tiny_csi_cnn.yaml",
-      "estimated_macs": "2184224",
-      "fp32_per_seed": [
-        {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_42\\fp32\\test_metrics.json",
-          "seed": 42
-        },
-        {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_52\\fp32\\test_metrics.json",
-          "seed": 52
-        },
-        {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_62\\fp32\\test_metrics.json",
-          "seed": 62
-        }
-      ],
-      "fp32_summary": {
-        "accuracy_mean": "",
-        "accuracy_std": "",
-        "estimated_macs": "2184224",
-        "macro_f1_mean": "",
-        "macro_f1_std": "",
-        "max_abs_logit_error_mean": "",
-        "max_abs_logit_error_std": "",
-        "mean_abs_logit_error_mean": "",
-        "mean_abs_logit_error_std": "",
-        "model": "TinyCSIConvNet",
-        "notes": "missing seeds: 42,52,62; no available seeds",
-        "params": "9015",
-        "precision": "FP32",
-        "prediction_agreement_mean": "",
-        "prediction_agreement_std": "",
-        "seeds": "MISSING"
-      },
-      "int8_per_seed": [
-        {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_42\\int8\\int8_test_metrics.json",
-          "seed": 42
-        },
-        {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_52\\int8\\int8_test_metrics.json",
-          "seed": 52
-        },
-        {
-          "accuracy": null,
-          "available": false,
-          "macro_f1": null,
-          "path": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_tiny_csi_cnn\\seed_62\\int8\\int8_test_metrics.json",
-          "seed": 62
-        }
-      ],
-      "int8_summary": {
-        "accuracy_mean": "",
-        "accuracy_std": "",
-        "estimated_macs": "2184224",
-        "macro_f1_mean": "",
-        "macro_f1_std": "",
-        "max_abs_logit_error_mean": "",
-        "max_abs_logit_error_std": "",
-        "mean_abs_logit_error_mean": "",
-        "mean_abs_logit_error_std": "",
-        "model": "TinyCSIConvNet",
-        "notes": "missing seeds: 42,52,62; missing summaries: 42,52,62; no available seeds",
-        "params": "9015",
-        "precision": "INT8 PTQ",
-        "prediction_agreement_mean": "",
-        "prediction_agreement_std": "",
-        "seeds": "MISSING"
-      },
-      "params": "9015"
     }
   },
   "models_requested": [
-    "hw_tcn_csi",
-    "tiny_csi_cnn"
+    "hw_tcn_csi"
   ],
   "multiseed_root": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed",
   "rows": [
     {
-      "accuracy_mean": "",
-      "accuracy_std": "",
-      "estimated_macs": "2184224",
-      "macro_f1_mean": "",
-      "macro_f1_std": "",
-      "max_abs_logit_error_mean": "",
-      "max_abs_logit_error_std": "",
-      "mean_abs_logit_error_mean": "",
-      "mean_abs_logit_error_std": "",
-      "model": "TinyCSIConvNet",
-      "notes": "missing seeds: 42,52,62; no available seeds",
-      "params": "9015",
-      "precision": "FP32",
-      "prediction_agreement_mean": "",
-      "prediction_agreement_std": "",
-      "seeds": "MISSING"
-    },
-    {
-      "accuracy_mean": "",
-      "accuracy_std": "",
-      "estimated_macs": "2184224",
-      "macro_f1_mean": "",
-      "macro_f1_std": "",
-      "max_abs_logit_error_mean": "",
-      "max_abs_logit_error_std": "",
-      "mean_abs_logit_error_mean": "",
-      "mean_abs_logit_error_std": "",
-      "model": "TinyCSIConvNet",
-      "notes": "missing seeds: 42,52,62; missing summaries: 42,52,62; no available seeds",
-      "params": "9015",
-      "precision": "INT8 PTQ",
-      "prediction_agreement_mean": "",
-      "prediction_agreement_std": "",
-      "seeds": "MISSING"
-    },
-    {
-      "accuracy_mean": "",
-      "accuracy_std": "",
+      "accuracy_mean": "0.8647",
+      "accuracy_std": "0.0136",
       "estimated_macs": "5092448",
-      "macro_f1_mean": "",
-      "macro_f1_std": "",
+      "macro_f1_mean": "0.8245",
+      "macro_f1_std": "0.0199",
       "max_abs_logit_error_mean": "",
       "max_abs_logit_error_std": "",
       "mean_abs_logit_error_mean": "",
       "mean_abs_logit_error_std": "",
       "model": "HWTcnCSI",
-      "notes": "missing seeds: 42,52,62; no available seeds",
+      "notes": "available",
       "params": "21111",
       "precision": "FP32",
       "prediction_agreement_mean": "",
       "prediction_agreement_std": "",
-      "seeds": "MISSING"
+      "seeds": "42,52,62"
     },
     {
-      "accuracy_mean": "",
-      "accuracy_std": "",
+      "accuracy_mean": "0.8493",
+      "accuracy_std": "0.0365",
       "estimated_macs": "5092448",
-      "macro_f1_mean": "",
-      "macro_f1_std": "",
-      "max_abs_logit_error_mean": "",
-      "max_abs_logit_error_std": "",
-      "mean_abs_logit_error_mean": "",
-      "mean_abs_logit_error_std": "",
+      "macro_f1_mean": "0.8060",
+      "macro_f1_std": "0.0497",
+      "max_abs_logit_error_mean": "3.7838",
+      "max_abs_logit_error_std": "2.3556",
+      "mean_abs_logit_error_mean": "0.7233",
+      "mean_abs_logit_error_std": "0.7486",
       "model": "HWTcnCSI",
-      "notes": "missing seeds: 42,52,62; missing summaries: 42,52,62; no available seeds",
+      "notes": "available",
       "params": "21111",
       "precision": "INT8 PTQ",
-      "prediction_agreement_mean": "",
-      "prediction_agreement_std": "",
-      "seeds": "MISSING"
+      "prediction_agreement_mean": "0.9333",
+      "prediction_agreement_std": "0.0677",
+      "seeds": "42,52,62"
     }
   ],
   "seeds_requested": [

@@ -1,0 +1,651 @@
+{
+  "activations": {
+    "block1_dw": {
+      "dtype": "int8",
+      "scale": 1.6995925302580586,
+      "zero_point": 0
+    },
+    "block1_pw": {
+      "dtype": "int8",
+      "scale": 0.4939844326710138,
+      "zero_point": 0
+    },
+    "block1_relu": {
+      "dtype": "int8",
+      "scale": 1.4553453340305118,
+      "zero_point": 0
+    },
+    "block1_residual": {
+      "dtype": "int8",
+      "scale": 1.4553453340305118,
+      "zero_point": 0
+    },
+    "block2_dw": {
+      "dtype": "int8",
+      "scale": 1.4942178801288755,
+      "zero_point": 0
+    },
+    "block2_pw": {
+      "dtype": "int8",
+      "scale": 2.722216508519931,
+      "zero_point": 0
+    },
+    "block2_relu": {
+      "dtype": "int8",
+      "scale": 2.722216508519931,
+      "zero_point": 0
+    },
+    "block3_dw": {
+      "dtype": "int8",
+      "scale": 1.4382082721379799,
+      "zero_point": 0
+    },
+    "block3_pw": {
+      "dtype": "int8",
+      "scale": 2.1058289535402315,
+      "zero_point": 0
+    },
+    "block3_relu": {
+      "dtype": "int8",
+      "scale": 1.7770760603777067,
+      "zero_point": 0
+    },
+    "gap": {
+      "dtype": "int8",
+      "scale": 0.2191691661444236,
+      "zero_point": 0
+    },
+    "input": {
+      "dtype": "int8",
+      "scale": 0.2357992187259704,
+      "zero_point": 0
+    },
+    "logits": {
+      "dtype": "int8",
+      "scale": 0.220533310897707,
+      "zero_point": 0
+    },
+    "stem": {
+      "dtype": "int8",
+      "scale": 1.430814728023499,
+      "zero_point": 0
+    }
+  },
+  "arrays": {
+    "biases_int32": {
+      "block1_dw_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          32
+        ]
+      },
+      "block1_pw_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          32
+        ]
+      },
+      "block2_dw_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          32
+        ]
+      },
+      "block2_pw_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          48
+        ]
+      },
+      "block3_dw_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          48
+        ]
+      },
+      "block3_pw_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          64
+        ]
+      },
+      "fc_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          7
+        ]
+      },
+      "stem_bias": {
+        "dtype": "int32",
+        "file": "biases_int32.npz",
+        "shape": [
+          32
+        ]
+      }
+    },
+    "weights_int8": {
+      "block1_dw_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          32,
+          1,
+          3
+        ]
+      },
+      "block1_pw_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          32,
+          32,
+          1
+        ]
+      },
+      "block2_dw_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          32,
+          1,
+          3
+        ]
+      },
+      "block2_pw_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          48,
+          32,
+          1
+        ]
+      },
+      "block3_dw_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          48,
+          1,
+          3
+        ]
+      },
+      "block3_pw_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          64,
+          48,
+          1
+        ]
+      },
+      "fc_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          7,
+          64
+        ]
+      },
+      "stem_weight": {
+        "dtype": "int8",
+        "file": "weights_int8.npz",
+        "shape": [
+          32,
+          90,
+          5
+        ]
+      }
+    }
+  },
+  "biases": {
+    "block1_dw": {
+      "dtype": "int32",
+      "formula": "round(block1_dw.bias_fp32 / (stem_scale * block1_dw_weight_scale))",
+      "scale": 0.007520491809673468,
+      "shape": [
+        32
+      ]
+    },
+    "block1_pw": {
+      "dtype": "int32",
+      "formula": "round(block1_pw.bias_fp32 / (block1_dw_scale * block1_pw_weight_scale))",
+      "scale": 0.005658330232134959,
+      "shape": [
+        32
+      ]
+    },
+    "block2_dw": {
+      "dtype": "int32",
+      "formula": "round(block2_dw.bias_fp32 / (block1_relu_scale * block2_dw_weight_scale))",
+      "scale": 0.01042048839417856,
+      "shape": [
+        32
+      ]
+    },
+    "block2_pw": {
+      "dtype": "int32",
+      "formula": "round(block2_pw.bias_fp32 / (block2_dw_scale * block2_pw_weight_scale))",
+      "scale": 0.015725458591537393,
+      "shape": [
+        48
+      ]
+    },
+    "block3_dw": {
+      "dtype": "int32",
+      "formula": "round(block3_dw.bias_fp32 / (block2_relu_scale * block3_dw_weight_scale))",
+      "scale": 0.017402806622295625,
+      "shape": [
+        48
+      ]
+    },
+    "block3_pw": {
+      "dtype": "int32",
+      "formula": "round(block3_pw.bias_fp32 / (block3_dw_scale * block3_pw_weight_scale))",
+      "scale": 0.015513374648675828,
+      "shape": [
+        64
+      ]
+    },
+    "fc": {
+      "dtype": "int32",
+      "formula": "round(fc.bias_fp32 / (gap_scale * fc_weight_scale))",
+      "scale": 0.0011817072643090915,
+      "shape": [
+        7
+      ]
+    },
+    "stem": {
+      "dtype": "int32",
+      "formula": "round(stem.bias_fp32 / (input_scale * stem_weight_scale))",
+      "scale": 0.0003981215760189173,
+      "shape": [
+        32
+      ]
+    }
+  },
+  "format_version": 1,
+  "input_shape": [
+    1,
+    90,
+    250
+  ],
+  "layers": {
+    "block1_dw": {
+      "bias": "block1_dw_bias",
+      "dilation": 1,
+      "groups": 32,
+      "input_activation": "stem",
+      "kernel_size": 3,
+      "op": "conv1d",
+      "output_activation": "block1_dw",
+      "padding": 1,
+      "stride": 1,
+      "weight": "block1_dw_weight"
+    },
+    "block1_pw": {
+      "bias": "block1_pw_bias",
+      "dilation": 1,
+      "groups": 1,
+      "input_activation": "block1_dw",
+      "kernel_size": 1,
+      "op": "conv1d",
+      "output_activation": "block1_pw",
+      "padding": 0,
+      "stride": 1,
+      "weight": "block1_pw_weight"
+    },
+    "block1_residual": {
+      "inputs": [
+        "block1_pw",
+        "stem"
+      ],
+      "op": "residual_add",
+      "output_activation": "block1_residual",
+      "post_relu_activation": "block1_relu"
+    },
+    "block2_dw": {
+      "bias": "block2_dw_bias",
+      "dilation": 2,
+      "groups": 32,
+      "input_activation": "block1_relu",
+      "kernel_size": 3,
+      "op": "conv1d",
+      "output_activation": "block2_dw",
+      "padding": 2,
+      "stride": 1,
+      "weight": "block2_dw_weight"
+    },
+    "block2_pw": {
+      "bias": "block2_pw_bias",
+      "dilation": 1,
+      "groups": 1,
+      "input_activation": "block2_dw",
+      "kernel_size": 1,
+      "op": "conv1d",
+      "output_activation": "block2_pw",
+      "padding": 0,
+      "post_relu_activation": "block2_relu",
+      "stride": 1,
+      "weight": "block2_pw_weight"
+    },
+    "block3_dw": {
+      "bias": "block3_dw_bias",
+      "dilation": 4,
+      "groups": 48,
+      "input_activation": "block2_relu",
+      "kernel_size": 3,
+      "op": "conv1d",
+      "output_activation": "block3_dw",
+      "padding": 4,
+      "stride": 1,
+      "weight": "block3_dw_weight"
+    },
+    "block3_pw": {
+      "bias": "block3_pw_bias",
+      "dilation": 1,
+      "groups": 1,
+      "input_activation": "block3_dw",
+      "kernel_size": 1,
+      "op": "conv1d",
+      "output_activation": "block3_pw",
+      "padding": 0,
+      "post_relu_activation": "block3_relu",
+      "stride": 1,
+      "weight": "block3_pw_weight"
+    },
+    "fc": {
+      "bias": "fc_bias",
+      "input_activation": "gap",
+      "op": "linear",
+      "output_activation": "logits",
+      "weight": "fc_weight"
+    },
+    "gap": {
+      "input_activation": "block3_relu",
+      "op": "global_average_pool_time",
+      "output_activation": "gap",
+      "time_steps": 250
+    },
+    "stem": {
+      "bias": "stem_bias",
+      "dilation": 1,
+      "groups": 1,
+      "input_activation": "input",
+      "kernel_size": 5,
+      "op": "conv1d",
+      "output_activation": "stem",
+      "padding": 2,
+      "post_relu_activation": "stem",
+      "stride": 1,
+      "weight": "stem_weight"
+    }
+  },
+  "model": "HWTcnCSI",
+  "model_name": "hw_tcn_csi",
+  "quantization": {
+    "accumulation": "int32",
+    "activations": "symmetric_signed_int8",
+    "weight_granularity": "per_tensor",
+    "weights": "symmetric_signed_int8",
+    "zero_point": 0
+  },
+  "requantization": {
+    "block1_dw_acc_to_block1_dw": {
+      "M": 2375589,
+      "S": 29,
+      "approx_error": 2.500410035272127e-11,
+      "approx_multiplier": 0.00442487932741642,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 2375589,
+      "num_bits": 31,
+      "real_multiplier": 0.00442487930241232,
+      "right_shift": 29
+    },
+    "block1_pw_acc_to_block1_pw": {
+      "M": 24598289,
+      "S": 31,
+      "approx_error": 1.770782513677016e-10,
+      "approx_multiplier": 0.011454470921307802,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 24598289,
+      "num_bits": 31,
+      "real_multiplier": 0.01145447074422955,
+      "right_shift": 31
+    },
+    "block1_pw_to_block1_residual": {
+      "M": 728915307,
+      "S": 31,
+      "approx_error": 1.861214515841425e-10,
+      "approx_multiplier": 0.33942764019593596,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 728915307,
+      "num_bits": 31,
+      "real_multiplier": 0.3394276403820574,
+      "right_shift": 31
+    },
+    "block1_residual_to_block1_relu": {
+      "M": 1,
+      "S": 0,
+      "approx_error": 0.0,
+      "approx_multiplier": 1.0,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 1,
+      "num_bits": 31,
+      "real_multiplier": 1.0,
+      "right_shift": 0
+    },
+    "block2_dw_acc_to_block2_dw": {
+      "M": 7488141,
+      "S": 30,
+      "approx_error": 2.7555399802203784e-11,
+      "approx_multiplier": 0.006973874755203724,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 7488141,
+      "num_bits": 31,
+      "real_multiplier": 0.006973874782759124,
+      "right_shift": 30
+    },
+    "block2_pw_acc_to_block2_pw": {
+      "M": 12405393,
+      "S": 31,
+      "approx_error": 7.469316571501183e-11,
+      "approx_multiplier": 0.0057767112739384174,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 12405393,
+      "num_bits": 31,
+      "real_multiplier": 0.005776711199245252,
+      "right_shift": 31
+    },
+    "block2_pw_to_block2_relu": {
+      "M": 1,
+      "S": 0,
+      "approx_error": 0.0,
+      "approx_multiplier": 1.0,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 1,
+      "num_bits": 31,
+      "real_multiplier": 1.0,
+      "right_shift": 0
+    },
+    "block3_dw_acc_to_block3_dw": {
+      "M": 25985279,
+      "S": 31,
+      "approx_error": 1.8161636604341336e-10,
+      "approx_multiplier": 0.012100338470190763,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 25985279,
+      "num_bits": 31,
+      "real_multiplier": 0.012100338288574397,
+      "right_shift": 31
+    },
+    "block3_pw_acc_to_block3_pw": {
+      "M": 15820239,
+      "S": 31,
+      "approx_error": 2.3112534715957755e-10,
+      "approx_multiplier": 0.007366872858256102,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 15820239,
+      "num_bits": 31,
+      "real_multiplier": 0.007366873089381449,
+      "right_shift": 31
+    },
+    "block3_pw_to_block3_relu": {
+      "M": 1272380329,
+      "S": 30,
+      "approx_error": 3.9573544441395825e-10,
+      "approx_multiplier": 1.1849965238943696,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 1272380329,
+      "num_bits": 31,
+      "real_multiplier": 1.1849965234986342,
+      "right_shift": 30
+    },
+    "fc_acc_to_logits": {
+      "M": 2876773,
+      "S": 29,
+      "approx_error": 1.4936480524641027e-10,
+      "approx_multiplier": 0.005358407273888588,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 2876773,
+      "num_bits": 31,
+      "real_multiplier": 0.005358407124523783,
+      "right_shift": 29
+    },
+    "gap_sum_to_gap": {
+      "M": 34824623,
+      "S": 30,
+      "approx_error": 9.508791670720385e-11,
+      "approx_multiplier": 0.03243295755237341,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 34824623,
+      "num_bits": 31,
+      "real_multiplier": 0.03243295745728549,
+      "right_shift": 30
+    },
+    "stem_acc_to_stem": {
+      "M": 597533,
+      "S": 31,
+      "approx_error": 1.81451296045812e-10,
+      "approx_multiplier": 0.00027824798598885536,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 597533,
+      "num_bits": 31,
+      "real_multiplier": 0.0002782481674401514,
+      "right_shift": 31
+    },
+    "stem_to_block1_residual": {
+      "M": 2111286689,
+      "S": 31,
+      "approx_error": 3.5565328460052115e-11,
+      "approx_multiplier": 0.9831444774754345,
+      "hardware_formula": "(acc_int32 * M) >> S",
+      "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
+      "integer_multiplier": 2111286689,
+      "num_bits": 31,
+      "real_multiplier": 0.9831444775109999,
+      "right_shift": 31
+    }
+  },
+  "supported_scope": "hw_tcn_csi_reference_ptq",
+  "weights": {
+    "block1_dw": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.005256090577193132,
+      "shape": [
+        32,
+        1,
+        3
+      ]
+    },
+    "block1_pw": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.0033292275244795433,
+      "shape": [
+        32,
+        32,
+        1
+      ]
+    },
+    "block2_dw": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.007160148282689373,
+      "shape": [
+        32,
+        1,
+        3
+      ]
+    },
+    "block2_pw": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.010524207212793546,
+      "shape": [
+        48,
+        32,
+        1
+      ]
+    },
+    "block3_dw": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.006392881156891349,
+      "shape": [
+        48,
+        1,
+        3
+      ]
+    },
+    "block3_pw": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.010786598122964694,
+      "shape": [
+        64,
+        48,
+        1
+      ]
+    },
+    "fc": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.005391758727276419,
+      "shape": [
+        7,
+        64
+      ]
+    },
+    "stem": {
+      "dtype": "int8",
+      "granularity": "per_tensor",
+      "scale": 0.0016883922608818594,
+      "shape": [
+        32,
+        90,
+        5
+      ]
+    }
+  }
+}
