@@ -1,0 +1,32 @@
+{
+  "model": "hw_tcn_csi",
+  "parsed": {
+    "BRAM": "45",
+    "DSP": "77",
+    "FF": "1923",
+    "LUT": "8446",
+    "WNS": -28.277,
+    "estimated_fmax_mhz": 26.125,
+    "target_clock_period_ns": 10.0
+  },
+  "part": "xc7s25csga225-1",
+  "profile": "COST",
+  "report_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis",
+  "row": {
+    "BRAM": "45",
+    "DSP": "77",
+    "FF": "1923",
+    "LUT": "8446",
+    "WNS": -28.277,
+    "estimated_fmax_mhz": 26.125,
+    "status": "ok",
+    "target_clock_period_ns": 10.0,
+    "top": "hw_tcn_csi_top_mc_seq_synth"
+  },
+  "status": "ok",
+  "timing_present": true,
+  "timing_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\timing_summary.rpt",
+  "top": "hw_tcn_csi_top_mc_seq_synth",
+  "utilization_present": true,
+  "utilization_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\utilization.rpt"
+}

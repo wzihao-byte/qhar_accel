@@ -44,6 +44,7 @@ env/
 # Large data files (keep configs but exclude large datasets)
 data/UT_HAR/data/*.csv
 data/UT_HAR/label/*.csv
+data/UT_HAR_unknown/*.npy
 !data/README.md
 
 # Model checkpoints and artifacts
@@ -58,12 +59,14 @@ reports/accuracy/*/*.json
 reports/accuracy/*/*.log
 reports/quantization/*/*.npz
 reports/quantization/*/*.json
+reports/capture_eval/
 reports/rtl_compare/iverilog/
 reports/rtl_compare/*.log
 reports/rtl_compare/*.vvp
 reports/synthesis/*.dcp
 reports/implementation/*.dcp
 reports/ppa_matrix/**/*.dcp
+reports/synthesis/_archive/**/*.dcp
 
 # Vivado generated state
 .Xil/
@@ -109,6 +112,14 @@ desktop.ini
 # Documentation build
 docs/_build/
 site/
+
+# Local capture/debug outputs
+.claude/
+data/captured/**/*.csv
+data/captured/**/*.json
+data/captured/**/*.npy
+!data/captured/README.md
+tight_setup_hold_pins.txt
 
 # Misc
 .env
