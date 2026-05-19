@@ -51,6 +51,32 @@ The commercial-readiness roadmap is tracked in
 closing the gap from research RTL evidence to a company-evaluable edge-AI IP
 package.
 
+## Quick Eval
+
+For a Phase 5 package review, start with the docs:
+
+```text
+docs/commercial_summary.md
+docs/ip_interface_spec.md
+docs/risk_and_limitations.md
+reports/synthesis/ppa_matrix.md
+```
+
+To build the PYNQ-Z2 reference bitstream, use a Vivado installation that
+includes Zynq-7000 support for `xc7z020clg400-1`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_bitstream.ps1
+```
+
+The script writes a stamped directory under
+`reports/synthesis/example_design/` containing the block-design Tcl, wrapper,
+memory map, reports, and `bitstream.bit` when the board part is available.
+The current local attempt is recorded in
+`reports/synthesis/example_design/stage14_pynq_z2_smoke/build_status.md`;
+it reached Vivado startup but was blocked by missing local Zynq-7020 device
+support.
+
 ## 3. Workflow
 
 The pipeline is linear: dataset preparation, FP32 training, INT8
