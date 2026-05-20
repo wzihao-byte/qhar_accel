@@ -1,0 +1,65 @@
+{
+  "accuracy": 0.9393939393939394,
+  "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\accuracy\\ntu_fi_hw_tcn_csi_fp32\\checkpoint_best.pt",
+  "device": "cpu",
+  "loss": 0.1430215754292228,
+  "macro_f1": 0.9382821074609077,
+  "num_samples": 264,
+  "per_class": {
+    "0": {
+      "fn": 0,
+      "fnr": 0.0,
+      "fp": 0,
+      "fpr": 0.0,
+      "support_negative": 220,
+      "support_positive": 44,
+      "tp": 44
+    },
+    "1": {
+      "fn": 0,
+      "fnr": 0.0,
+      "fp": 0,
+      "fpr": 0.0,
+      "support_negative": 220,
+      "support_positive": 44,
+      "tp": 44
+    },
+    "2": {
+      "fn": 0,
+      "fnr": 0.0,
+      "fp": 13,
+      "fpr": 0.05909090909090909,
+      "support_negative": 220,
+      "support_positive": 44,
+      "tp": 44
+    },
+    "3": {
+      "fn": 13,
+      "fnr": 0.29545454545454547,
+      "fp": 0,
+      "fpr": 0.0,
+      "support_negative": 220,
+      "support_positive": 44,
+      "tp": 31
+    },
+    "4": {
+      "fn": 3,
+      "fnr": 0.06818181818181818,
+      "fp": 0,
+      "fpr": 0.0,
+      "support_negative": 220,
+      "support_positive": 44,
+      "tp": 41
+    },
+    "5": {
+      "fn": 0,
+      "fnr": 0.0,
+      "fp": 3,
+      "fpr": 0.013636363636363636,
+      "support_negative": 220,
+      "support_positive": 44,
+      "tp": 44
+    }
+  },
+  "split": "test"
+}

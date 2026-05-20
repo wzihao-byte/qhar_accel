@@ -1,8 +1,10 @@
 `timescale 1ns/1ps
+`include "cost_profile_pkg.vh"
 
 // qhar_tiny_int8_top_mc_impl
 // --------------------------
-// Implementation-oriented wrapper with a reduced top-level IO footprint.
+// Implementation-oriented wrapper with serial cfg plus COST external input and
+// Conv1 scalar weight stream/cache interfaces.
 // It keeps runtime configuration loadable through a serial 48-bit shift path:
 //   {cfg_addr[15:0], cfg_wdata[31:0]}
 // A one-cycle cfg_commit pulse writes the shifted word to cfg_target.
@@ -17,9 +19,18 @@ module qhar_tiny_int8_top_mc_impl #(
     parameter NUM_CLASSES    = 7,
     parameter DATA_WIDTH     = 8,
     parameter ACC_WIDTH      = 32,
+    parameter CONV1_ACC_WIDTH = `QHAR_DEFAULT_CONV1_ACC_WIDTH,
+    parameter CONV2_ACC_WIDTH = `QHAR_DEFAULT_CONV2_ACC_WIDTH,
+    parameter FC_ACC_WIDTH    = `QHAR_DEFAULT_FC_ACC_WIDTH,
+    parameter GAP_ACC_WIDTH   = `QHAR_DEFAULT_GAP_ACC_WIDTH,
     parameter PAR_OUT        = 1,
-    parameter PAR_MAC        = 4,
-    parameter CFG_ADDR_WIDTH = 16
+    parameter PAR_MAC        = `QHAR_DEFAULT_PAR_MAC,
+    parameter INPUT_ACT_LOCAL_SOURCE = `QHAR_DEFAULT_INPUT_ACT_LOCAL_SOURCE,
+    parameter CONV1_WEIGHT_CACHE = `QHAR_DEFAULT_CONV1_WEIGHT_CACHE,
+    parameter CONV1_WEIGHT_LOCAL_SOURCE = `QHAR_DEFAULT_CONV1_WEIGHT_LOCAL_SOURCE,
+    parameter CONV2_WEIGHT_STYLE = `QHAR_DEFAULT_CONV2_WEIGHT_STYLE,
+    parameter CFG_ADDR_WIDTH = 16,
+    parameter REQUANT_ROUND = 0
 ) (
     input  wire clk,
     input  wire rst,
@@ -28,6 +39,14 @@ module qhar_tiny_int8_top_mc_impl #(
     input  wire cfg_bit,
     input  wire cfg_commit,
     input  wire [2:0] cfg_target,
+    output wire input_act_rd_valid,
+    output wire [CFG_ADDR_WIDTH-1:0] input_act_rd_addr,
+    input  wire signed [DATA_WIDTH-1:0] input_act_rd_data,
+    output wire conv1_w_stream_req_valid,
+    output wire [CFG_ADDR_WIDTH-1:0] conv1_w_stream_req_addr,
+    input  wire conv1_w_stream_req_ready,
+    input  wire signed [DATA_WIDTH-1:0] conv1_w_stream_rsp_data,
+    input  wire conv1_w_stream_rsp_valid,
     output wire done,
     output wire output_valid,
     output wire [2:0] class_out,
@@ -65,9 +84,18 @@ module qhar_tiny_int8_top_mc_impl #(
         .NUM_CLASSES(NUM_CLASSES),
         .DATA_WIDTH(DATA_WIDTH),
         .ACC_WIDTH(ACC_WIDTH),
+        .CONV1_ACC_WIDTH(CONV1_ACC_WIDTH),
+        .CONV2_ACC_WIDTH(CONV2_ACC_WIDTH),
+        .FC_ACC_WIDTH(FC_ACC_WIDTH),
+        .GAP_ACC_WIDTH(GAP_ACC_WIDTH),
         .PAR_OUT(PAR_OUT),
         .PAR_MAC(PAR_MAC),
-        .CFG_ADDR_WIDTH(CFG_ADDR_WIDTH)
+        .INPUT_ACT_LOCAL_SOURCE(INPUT_ACT_LOCAL_SOURCE),
+        .CONV1_WEIGHT_CACHE(CONV1_WEIGHT_CACHE),
+        .CONV1_WEIGHT_LOCAL_SOURCE(CONV1_WEIGHT_LOCAL_SOURCE),
+        .CONV2_WEIGHT_STYLE(CONV2_WEIGHT_STYLE),
+        .CFG_ADDR_WIDTH(CFG_ADDR_WIDTH),
+        .REQUANT_ROUND(REQUANT_ROUND)
     ) core (
         .clk(clk),
         .rst(rst),
@@ -76,6 +104,14 @@ module qhar_tiny_int8_top_mc_impl #(
         .cfg_target(cfg_target),
         .cfg_addr(cfg_addr),
         .cfg_wdata(cfg_wdata),
+        .input_act_rd_valid(input_act_rd_valid),
+        .input_act_rd_addr(input_act_rd_addr),
+        .input_act_rd_data(input_act_rd_data),
+        .conv1_w_stream_req_valid(conv1_w_stream_req_valid),
+        .conv1_w_stream_req_addr(conv1_w_stream_req_addr),
+        .conv1_w_stream_req_ready(conv1_w_stream_req_ready),
+        .conv1_w_stream_rsp_data(conv1_w_stream_rsp_data),
+        .conv1_w_stream_rsp_valid(conv1_w_stream_rsp_valid),
         .done(done),
         .output_valid(output_valid),
         .class_out(class_out),

@@ -1,0 +1,9 @@
+{
+  "accuracy": 0.86,
+  "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_62\\fp32\\checkpoint_best.pt",
+  "device": "cpu",
+  "loss": 0.387911740899086,
+  "macro_f1": 0.8132842801302858,
+  "num_samples": 500,
+  "split": "test"
+}

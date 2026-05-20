@@ -3,7 +3,9 @@ param(
     [string]$Checkpoint = "reports/accuracy/ut_har_hw_tcn_csi_fp32/checkpoint_best.pt",
     [string]$QuantDir = "reports/quantization/ut_har_hw_tcn_csi_int8",
     [int]$NumCalibBatches = 8,
-    [int]$MaxLayerDumpSamples = 4
+    [int]$MaxLayerDumpSamples = 4,
+    [ValidateSet("float", "hardware", "hardware_round")]
+    [string]$RequantMode = "float"
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,6 +33,7 @@ python -m python.golden_int8 `
   --checkpoint $Checkpoint `
   --quant_dir $QuantDir `
   --out_dir $QuantDir `
+  --requant_mode $RequantMode `
   --max_layer_dump_samples $MaxLayerDumpSamples
 
 Write-Host "Summarizing TinyCSIConvNet vs HWTcnCSI comparison..."

@@ -3,14 +3,14 @@
 
 // conv1d_engine_mc_pack4_lb
 // -------------------------
-// Four-lane Conv1D engine with an on-the-fly line/window buffer for Conv1.
+// Packed-lane Conv1D engine with an on-the-fly line/window buffer for Conv1.
 //
 // The engine keeps only the current time window in registers:
 //   window_buf[tap_idx] where tap_idx = in_ch * K + k
 //
 // For each output time t it fills that window from the scalar activation BRAM,
 // inserting zeros for padding. It then creates the current 4-lane activation
-// pack directly from window_buf while reading a packed 4-lane weight word.
+// pack directly from window_buf while reading a packed weight word.
 // This avoids materializing the full im2col/tap-packed activation tensor in
 // BRAM.
 

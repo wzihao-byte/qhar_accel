@@ -1,0 +1,45 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
+| Date         : Wed May  6 02:30:06 2026
+| Host         : DESKTOP-Q91GH89 running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -file C:/Users/Howie/Desktop/qhar_accel/reports/synthesis/utilization_hierarchical.rpt
+| Design       : qhar_tiny_int8_top_mc_impl
+| Device       : xc7s25csga225-1
+| Speed File   : -1
+| Design State : Synthesized
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++---------------------------------------------+---------------------------+------------+------------+---------+------+------+--------+--------+------------+
+|                   Instance                  |           Module          | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++---------------------------------------------+---------------------------+------------+------------+---------+------+------+--------+--------+------------+
+| qhar_tiny_int8_top_mc_impl                  |                     (top) |       4435 |       3914 |     506 |   15 | 6024 |      1 |     32 |         12 |
+|   (qhar_tiny_int8_top_mc_impl)              |                     (top) |          0 |          0 |       0 |    0 |   48 |      0 |      0 |          0 |
+|   core                                      |     qhar_tiny_int8_top_mc |       4435 |       3914 |     506 |   15 | 5976 |      1 |     32 |         12 |
+|     (core)                                  |     qhar_tiny_int8_top_mc |        646 |        632 |       0 |   14 | 1165 |      0 |      0 |          1 |
+|     g_conv1_engine_cache.u_conv1_engine     | conv1d_engine_mc_pack4_lb |       2006 |       2006 |       0 |    0 | 4090 |      0 |      0 |          3 |
+|       (g_conv1_engine_cache.u_conv1_engine) | conv1d_engine_mc_pack4_lb |        949 |        949 |       0 |    0 | 4090 |      0 |      0 |          1 |
+|       u_mac4                                |                 mac4_int8 |       1058 |       1058 |       0 |    0 |    0 |      0 |      0 |          2 |
+|     g_conv1_w_cache.u_conv1_w_stream_cache  | conv1_weight_stream_cache |        216 |        128 |      88 |    0 |  110 |      0 |      0 |          0 |
+|     u_act_buf                               |          act_buf_pingpong |         78 |         78 |       0 |    0 |    3 |      1 |     32 |          0 |
+|       g_bank0_packed.u_bank0                |    bram_sp_scalar_pack_i8 |         56 |         56 |       0 |    0 |    2 |      0 |     32 |          0 |
+|     u_conv1_b_bram                          |   bram_sp__parameterized0 |         55 |         37 |      18 |    0 |   25 |      0 |      0 |          0 |
+|     u_conv2_engine                          |          conv1d_engine_mc |        290 |        290 |       0 |    0 |  247 |      0 |      0 |          3 |
+|     u_conv2_w_bram                          |   bram_sp__parameterized1 |        370 |         82 |     288 |    0 |    0 |      0 |      0 |          0 |
+|     u_fc_acc_bram                           |   bram_sp__parameterized6 |         60 |         36 |      24 |    0 |   32 |      0 |      0 |          0 |
+|     u_fc_b_bram                             |   bram_sp__parameterized5 |         52 |         36 |      16 |    0 |   22 |      0 |      0 |          0 |
+|     u_fc_engine                             |            fc_engine_bram |         91 |         91 |       0 |    0 |  133 |      0 |      0 |          1 |
+|     u_fc_w_bram                             |   bram_sp__parameterized4 |         62 |         14 |      48 |    0 |    0 |      0 |      0 |          0 |
+|     u_requant_pipe                          |           requantize_pipe |        484 |        483 |       0 |    1 |  127 |      0 |      0 |          4 |
++---------------------------------------------+---------------------------+------------+------------+---------+------+------+--------+--------+------------+
+
+

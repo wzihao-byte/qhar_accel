@@ -1,0 +1,12 @@
+﻿{
+    "tag":  "stage4_cost_35t",
+    "config":  "configs\\synth\\hw_tcn_csi_cost.yaml",
+    "top":  "hw_tcn_csi_top_mc_seq_impl",
+    "profile":  "COST",
+    "part":  "xc7a35tcpg236-1",
+    "clock_period_ns":  20,
+    "synth_exit_code":  0,
+    "impl_exit_code":  0,
+    "implementation_skipped":  false,
+    "generated_at":  "2026-05-17T22:38:03"
+}

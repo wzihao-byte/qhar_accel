@@ -1,7 +1,9 @@
 `timescale 1ns/1ps
 `include "fixed_point_pkg.vh"
 
-module requantize (
+module requantize #(
+    parameter ROUND = 0
+) (
     input  wire signed [31:0] acc_in,
     input  wire signed [31:0] multiplier,
     input  wire [7:0]         shift,
@@ -9,10 +11,23 @@ module requantize (
 );
 
     wire signed [63:0] scaled;
+    wire signed [63:0] rounded;
     wire signed [63:0] shifted;
 
     assign scaled = acc_in * multiplier;
-    assign shifted = scaled >>> shift;
+    assign rounded = scaled + requant_rounding_offset(shift);
+    assign shifted = rounded >>> shift;
+
+    function automatic signed [63:0] requant_rounding_offset;
+        input [7:0] shift_value;
+        begin
+            if ((ROUND != 0) && (shift_value != 8'd0)) begin
+                requant_rounding_offset = 64'sd1 <<< (shift_value - 8'd1);
+            end else begin
+                requant_rounding_offset = 64'sd0;
+            end
+        end
+    endfunction
 
     always @(*) begin
         if (shifted > 64'sd127) begin

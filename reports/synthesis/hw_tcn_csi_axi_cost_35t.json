@@ -1,0 +1,32 @@
+{
+  "model": "hw_tcn_csi_axi",
+  "parsed": {
+    "BRAM": "30",
+    "DSP": "84",
+    "FF": "2327",
+    "LUT": "8274",
+    "WNS": 1.183,
+    "estimated_fmax_mhz": 53.143,
+    "target_clock_period_ns": 20.0
+  },
+  "part": "xc7a35tcpg236-1",
+  "profile": "COST",
+  "report_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis",
+  "row": {
+    "BRAM": "30",
+    "DSP": "84",
+    "FF": "2327",
+    "LUT": "8274",
+    "WNS": 1.183,
+    "estimated_fmax_mhz": 53.143,
+    "status": "ok",
+    "target_clock_period_ns": 20.0,
+    "top": "hw_tcn_csi_top_axi"
+  },
+  "status": "ok",
+  "timing_present": true,
+  "timing_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\timing_summary.rpt",
+  "top": "hw_tcn_csi_top_axi",
+  "utilization_present": true,
+  "utilization_report": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\synthesis\\utilization.rpt"
+}

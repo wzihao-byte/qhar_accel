@@ -102,6 +102,47 @@ def confusion_matrix(
     return matrix
 
 
+def per_class_fpr_fnr(matrix: np.ndarray) -> dict[int, dict[str, float | int]]:
+    """Compute per-class false positive and false negative rates.
+
+    For class ``c``:
+
+    - ``FPR_c = FP_c / (Total - Positives_c)`` -- of all samples whose true
+      label is *not* ``c``, the fraction that the model predicted as ``c``.
+    - ``FNR_c = FN_c / Positives_c`` -- of all samples whose true label *is*
+      ``c``, the fraction that the model predicted as something else.
+
+    Returns a dict keyed by class index, each value carrying ``fpr``, ``fnr``,
+    ``tp``, ``fp``, ``fn``, and the support counts so callers can sanity-check
+    the denominators.
+    """
+
+    matrix = np.asarray(matrix, dtype=np.int64)
+    if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
+        raise ValueError(f"confusion matrix must be square 2D, got shape {matrix.shape}.")
+
+    total = int(matrix.sum())
+    out: dict[int, dict[str, float | int]] = {}
+    for c in range(matrix.shape[0]):
+        tp = int(matrix[c, c])
+        fn = int(matrix[c, :].sum() - tp)
+        fp = int(matrix[:, c].sum() - tp)
+        positives = tp + fn
+        negatives = total - positives
+        fpr = float(fp / negatives) if negatives > 0 else 0.0
+        fnr = float(fn / positives) if positives > 0 else 0.0
+        out[c] = {
+            "fpr": fpr,
+            "fnr": fnr,
+            "tp": tp,
+            "fp": fp,
+            "fn": fn,
+            "support_positive": positives,
+            "support_negative": negatives,
+        }
+    return out
+
+
 def load_yaml(path: str | Path) -> dict[str, Any]:
     with Path(path).open("r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
@@ -206,18 +247,20 @@ def evaluate_model(
         else np.empty((0, num_classes), dtype=np.float32)
     )
 
+    matrix = confusion_matrix(y_true, y_pred, num_classes=num_classes)
     metrics = {
         "loss": total_loss / max(1, total_samples) if criterion is not None else None,
         "accuracy": accuracy(y_true, y_pred),
         "macro_f1": macro_f1(y_true, y_pred, num_classes=num_classes),
         "num_samples": int(total_samples),
+        "per_class": per_class_fpr_fnr(matrix),
     }
     return {
         "metrics": metrics,
         "labels": y_true,
         "predictions": y_pred,
         "logits": logits_np,
-        "confusion_matrix": confusion_matrix(y_true, y_pred, num_classes=num_classes),
+        "confusion_matrix": matrix,
     }
 
 

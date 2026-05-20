@@ -1,0 +1,35 @@
+Model Summary
+=============
+
+HWTcnCSI(
+  (stem): Conv1d(342, 32, kernel_size=(5,), stride=(1,), padding=(2,))
+  (stem_relu): ReLU()
+  (block1_dw): Conv1d(32, 32, kernel_size=(3,), stride=(1,), padding=(1,), groups=32)
+  (block1_pw): Conv1d(32, 32, kernel_size=(1,), stride=(1,))
+  (block1_relu): ReLU()
+  (block2_dw): Conv1d(32, 32, kernel_size=(3,), stride=(1,), padding=(2,), dilation=(2,), groups=32)
+  (block2_pw): Conv1d(32, 48, kernel_size=(1,), stride=(1,))
+  (block2_relu): ReLU()
+  (block3_dw): Conv1d(48, 48, kernel_size=(3,), stride=(1,), padding=(4,), dilation=(4,), groups=48)
+  (block3_pw): Conv1d(48, 64, kernel_size=(1,), stride=(1,))
+  (block3_relu): ReLU()
+  (fc): Linear(in_features=64, out_features=6, bias=True)
+  (_qat_act_fq): ModuleDict()
+  (_qat_weight_fq): ModuleDict()
+)
+
+Trainable parameters: 61,366
+Input shape for MAC estimate: (1, 342, 500)
+Conv1D MACs: 30,344,000
+Linear MACs: 384
+Total MACs: 30,344,384
+
+Layer MACs:
+- stem (Conv1d), output=(1, 32, 500), macs=27,360,000
+- block1_dw (DepthwiseConv1d), output=(1, 32, 500), macs=48,000
+- block1_pw (PointwiseConv1d), output=(1, 32, 500), macs=512,000
+- block2_dw (DepthwiseConv1d), output=(1, 32, 500), macs=48,000
+- block2_pw (PointwiseConv1d), output=(1, 48, 500), macs=768,000
+- block3_dw (DepthwiseConv1d), output=(1, 48, 500), macs=72,000
+- block3_pw (PointwiseConv1d), output=(1, 64, 500), macs=1,536,000
+- fc (Linear), output=(1, 6), macs=384

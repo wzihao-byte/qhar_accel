@@ -1,0 +1,19 @@
+{
+  "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_62\\qat\\checkpoint_best.pt",
+  "fp32_metrics": {
+    "accuracy": 0.852,
+    "loss": 0.4237219824790955,
+    "macro_f1": 0.813640890771311,
+    "num_samples": 500
+  },
+  "int8_metrics": {
+    "accuracy": 0.87,
+    "macro_f1": 0.8230039678336235,
+    "num_samples": 500
+  },
+  "max_abs_logit_error": 4.818482398986816,
+  "mean_abs_logit_error": 1.5748001337051392,
+  "prediction_agreement": 0.91,
+  "quant_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_62\\qat_int8",
+  "requant_mode": "float"
+}

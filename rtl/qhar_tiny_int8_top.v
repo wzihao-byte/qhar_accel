@@ -36,7 +36,8 @@ module qhar_tiny_int8_top #(
     parameter NUM_CLASSES = 3,
     parameter DATA_WIDTH  = `INT8_WIDTH,
     parameter ACC_WIDTH   = `INT32_WIDTH,
-    parameter REQUANT_FC  = 0
+    parameter REQUANT_FC  = 0,
+    parameter REQUANT_ROUND = 0
 ) (
     input  wire clk,
     input  wire rst,
@@ -115,7 +116,7 @@ module qhar_tiny_int8_top #(
         ((output_mem[0] >= output_mem[1]) && (output_mem[0] >= output_mem[2])) ? 3'd0 :
         ((output_mem[1] >= output_mem[2]) ? 3'd1 : 3'd2);
 
-    // Apply (acc * M) >>> S, saturate to INT8
+    // Apply (acc * M) >>> S, optionally with pre-shift rounding, then saturate.
     function automatic signed [DATA_WIDTH-1:0] requant_acc_to_int8;
         input signed [ACC_WIDTH-1:0]  acc_in;
         input signed [ACC_WIDTH-1:0]  multiplier;
@@ -124,6 +125,10 @@ module qhar_tiny_int8_top #(
         reg   signed [(2*ACC_WIDTH)-1:0] shifted_local;
         begin
             scaled_local  = acc_in * multiplier;
+            if ((REQUANT_ROUND != 0) && (shift != 8'd0)) begin
+                scaled_local = scaled_local +
+                    ($signed({{((2*ACC_WIDTH)-1){1'b0}}, 1'b1}) <<< (shift - 8'd1));
+            end
             shifted_local = scaled_local >>> shift;
             if (shifted_local > INT8_MAX_WIDE) begin
                 requant_acc_to_int8 = `INT8_SAT_MAX;

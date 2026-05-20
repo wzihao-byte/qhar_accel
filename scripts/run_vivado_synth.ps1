@@ -2,6 +2,9 @@ param(
     [string]$Part = "",
     [string]$Top = "qhar_tiny_int8_top_mc_synth",
     [double]$ClockPeriodNs = 10.0,
+    [ValidateSet("PERF", "COST", "COST_MIN")]
+    [string]$Profile = "PERF",
+    [string]$Model = "",
     [switch]$SkipParse
 )
 
@@ -30,6 +33,34 @@ if ($VivadoCmd) {
     }
 }
 
+function Invoke-Parser {
+    param(
+        [string]$Top,
+        [string]$Model,
+        [string]$Profile,
+        [string]$Part
+    )
+    $ParserArgs = @("-m", "python.parse_vivado_reports", "--top", $Top)
+    if ($Model -ne "") { $ParserArgs += @("--model", $Model) }
+    if ($Profile -ne "") { $ParserArgs += @("--profile", $Profile) }
+    if ($Part -ne "") { $ParserArgs += @("--part", $Part) }
+    & python @ParserArgs
+}
+
+function Invoke-PowerParser {
+    param(
+        [string]$Top,
+        [string]$Model,
+        [string]$Profile,
+        [string]$Part
+    )
+    $ParserArgs = @("-m", "python.parse_vivado_power", "--top", $Top)
+    if ($Model -ne "") { $ParserArgs += @("--model", $Model) }
+    if ($Profile -ne "") { $ParserArgs += @("--profile", $Profile) }
+    if ($Part -ne "") { $ParserArgs += @("--part", $Part) }
+    & python @ParserArgs
+}
+
 if (-not $VivadoExe) {
     Write-Host "[run_vivado_synth] vivado not found on PATH; skipping synthesis."
     @(
@@ -39,9 +70,14 @@ if (-not $VivadoExe) {
     ) | Set-Content -Path $LogPath -Encoding UTF8
     if (-not $SkipParse) {
         Write-Host "[run_vivado_synth] Running parser to emit a missing-report status..."
-        & python -m python.parse_vivado_reports --top $Top
+        Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[run_vivado_synth] parse_vivado_reports failed."
+            exit 1
+        }
+        Invoke-PowerParser -Top $Top -Model $Model -Profile $Profile -Part $Part
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[run_vivado_synth] parse_vivado_power failed."
             exit 1
         }
     }
@@ -55,28 +91,43 @@ if ($Part -ne "") {
 }
 $ExtraArgs += "TOP=$Top"
 $ExtraArgs += "CLOCK_PERIOD_NS=$ClockPeriodNs"
+$ExtraArgs += "PROFILE=$Profile"
 
 Write-Host "[run_vivado_synth] Running: vivado -mode batch -source $TclPath -tclargs $($ExtraArgs -join ' ')"
 $ArgsList = @("-mode", "batch", "-source", $TclPath, "-tclargs") + $ExtraArgs
 $env:TOP = $Top
 $env:CLOCK_PERIOD_NS = "$ClockPeriodNs"
+$env:PROFILE = $Profile
 if ($Part -ne "") {
     $env:PART = $Part
 }
 & $VivadoExe @ArgsList *>&1 | Tee-Object -FilePath $LogPath
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "[run_vivado_synth] vivado exited with code $LASTEXITCODE; not claiming success."
+$VivadoErrorInLog = Select-String -Path $LogPath -Pattern "ERROR: \[" -Quiet
+if (($LASTEXITCODE -ne 0) -or $VivadoErrorInLog) {
+    Write-Host "[run_vivado_synth] vivado failed or emitted ERROR; not claiming success."
     if (-not $SkipParse) {
-        & python -m python.parse_vivado_reports --top $Top
+        Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
+        if ($LASTEXITCODE -eq 0) {
+            Invoke-PowerParser -Top $Top -Model $Model -Profile $Profile -Part $Part
+        }
     }
-    exit $LASTEXITCODE
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    exit 1
 }
 
 if (-not $SkipParse) {
     Write-Host "[run_vivado_synth] Parsing utilization and timing reports..."
-    & python -m python.parse_vivado_reports --top $Top
+    Invoke-Parser -Top $Top -Model $Model -Profile $Profile -Part $Part
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[run_vivado_synth] parse_vivado_reports failed."
+        exit 1
+    }
+    Write-Host "[run_vivado_synth] Parsing power report..."
+    Invoke-PowerParser -Top $Top -Model $Model -Profile $Profile -Part $Part
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[run_vivado_synth] parse_vivado_power failed."
         exit 1
     }
 }

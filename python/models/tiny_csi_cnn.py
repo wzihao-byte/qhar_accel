@@ -6,6 +6,9 @@ from typing import Any, Iterable
 
 import torch
 from torch import nn
+from torch.nn import functional as F
+
+from ..qat_fake_quant import SymmetricInt8FakeQuant
 
 
 class TinyCSIConvNet(nn.Module):
@@ -125,7 +128,41 @@ class TinyCSIDSConvNet(nn.Module):
 
 
 class HWTcnCSI(nn.Module):
-    """Hardware-aware dilated depthwise-separable TCN for WiFi CSI HAR."""
+    """Hardware-aware dilated depthwise-separable TCN for WiFi CSI HAR.
+
+    The model has an optional QAT-aware forward path enabled via
+    :meth:`enable_qat`. When QAT is off (the default) the forward behaviour is
+    bit-identical to the original FP32 graph: layer order, ``features`` keys,
+    and tensor values all match. When QAT is on, symmetric per-tensor INT8
+    fake-quant is inserted on each conv/linear weight and on each tracked
+    activation boundary, matching the PTQ contract in :mod:`python.quantize_ptq`.
+    """
+
+    _ACTIVATION_FQ_KEYS: tuple[str, ...] = (
+        "input",
+        "stem",
+        "block1_dw",
+        "block1_pw",
+        "block1_residual",
+        "block1_relu",
+        "block2_dw",
+        "block2_pw",
+        "block2_relu",
+        "block3_dw",
+        "block3_pw",
+        "block3_relu",
+        "gap",
+    )
+    _WEIGHT_FQ_KEYS: tuple[str, ...] = (
+        "stem",
+        "block1_dw",
+        "block1_pw",
+        "block2_dw",
+        "block2_pw",
+        "block3_dw",
+        "block3_pw",
+        "fc",
+    )
 
     def __init__(self, in_channels: int = 90, num_classes: int = 7) -> None:
         super().__init__()
@@ -194,45 +231,124 @@ class HWTcnCSI(nn.Module):
 
         self.fc = nn.Linear(64, num_classes, bias=True)
 
+        # QAT scaffolding is inactive until enable_qat() is called. The empty
+        # ModuleDicts keep state_dict() shape stable so a checkpoint saved in
+        # FP32 mode loads cleanly into either a fresh FP32 or QAT-enabled model.
+        self.qat_mode: bool = False
+        self._qat_act_fq = nn.ModuleDict()
+        self._qat_weight_fq = nn.ModuleDict()
+
+    def enable_qat(self, momentum: float = 0.9) -> None:
+        """Install symmetric INT8 fake-quant modules for QAT fine-tuning."""
+
+        self._qat_act_fq = nn.ModuleDict(
+            {
+                name: SymmetricInt8FakeQuant(kind="activation", momentum=momentum)
+                for name in self._ACTIVATION_FQ_KEYS
+            }
+        )
+        self._qat_weight_fq = nn.ModuleDict(
+            {
+                name: SymmetricInt8FakeQuant(kind="weight", momentum=momentum)
+                for name in self._WEIGHT_FQ_KEYS
+            }
+        )
+        self.qat_mode = True
+
+    def disable_qat(self) -> None:
+        """Turn QAT off without discarding fake-quant state."""
+
+        self.qat_mode = False
+
+    def _fq_act(self, x: torch.Tensor, name: str) -> torch.Tensor:
+        if self.qat_mode:
+            return self._qat_act_fq[name](x)
+        return x
+
+    def _conv_q(self, module: nn.Conv1d, x: torch.Tensor, name: str) -> torch.Tensor:
+        if self.qat_mode:
+            w = self._qat_weight_fq[name](module.weight)
+            return F.conv1d(
+                x,
+                w,
+                module.bias,
+                stride=module.stride,
+                padding=module.padding,
+                dilation=module.dilation,
+                groups=module.groups,
+            )
+        return module(x)
+
+    def _linear_q(self, module: nn.Linear, x: torch.Tensor, name: str) -> torch.Tensor:
+        if self.qat_mode:
+            w = self._qat_weight_fq[name](module.weight)
+            return F.linear(x, w, module.bias)
+        return module(x)
+
     def forward_features(self, x: torch.Tensor) -> OrderedDict[str, torch.Tensor]:
-        """Return ordered layer outputs for debugging and profiling."""
+        """Return ordered layer outputs for debugging and profiling.
+
+        ``features`` always stores the pre-fake-quant tensor at each boundary so
+        downstream PTQ calibration sees the same values it saw before QAT
+        scaffolding was added. When ``qat_mode`` is True, the downstream
+        computation uses the fake-quanted tensor.
+        """
 
         _check_bct_input(x, expected_channels=self.in_channels)
         features: OrderedDict[str, torch.Tensor] = OrderedDict()
         features["input"] = x
+        x = self._fq_act(x, "input")
 
-        x = self.stem(x)
+        x = self._conv_q(self.stem, x, "stem")
         x = self.stem_relu(x)
         features["stem"] = x
+        x = self._fq_act(x, "stem")
 
         residual = x
-        x = self.block1_dw(x)
+        x = self._conv_q(self.block1_dw, x, "block1_dw")
         features["block1_dw"] = x
-        x = self.block1_pw(x)
+        x = self._fq_act(x, "block1_dw")
+
+        x = self._conv_q(self.block1_pw, x, "block1_pw")
         features["block1_pw"] = x
+        x = self._fq_act(x, "block1_pw")
+
         x = x + residual
         features["block1_residual"] = x
+        x = self._fq_act(x, "block1_residual")
         x = self.block1_relu(x)
         features["block1_relu"] = x
+        x = self._fq_act(x, "block1_relu")
 
-        x = self.block2_dw(x)
+        x = self._conv_q(self.block2_dw, x, "block2_dw")
         features["block2_dw"] = x
-        x = self.block2_pw(x)
+        x = self._fq_act(x, "block2_dw")
+
+        x = self._conv_q(self.block2_pw, x, "block2_pw")
         features["block2_pw"] = x
+        x = self._fq_act(x, "block2_pw")
+
         x = self.block2_relu(x)
         features["block2_relu"] = x
+        x = self._fq_act(x, "block2_relu")
 
-        x = self.block3_dw(x)
+        x = self._conv_q(self.block3_dw, x, "block3_dw")
         features["block3_dw"] = x
-        x = self.block3_pw(x)
+        x = self._fq_act(x, "block3_dw")
+
+        x = self._conv_q(self.block3_pw, x, "block3_pw")
         features["block3_pw"] = x
+        x = self._fq_act(x, "block3_pw")
+
         x = self.block3_relu(x)
         features["block3_relu"] = x
+        x = self._fq_act(x, "block3_relu")
 
         x = x.mean(dim=-1)
         features["gap"] = x
+        x = self._fq_act(x, "gap")
 
-        x = self.fc(x)
+        x = self._linear_q(self.fc, x, "fc")
         features["logits"] = x
         return features
 

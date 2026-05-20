@@ -1,0 +1,20 @@
+{
+  "best_epoch": 49,
+  "best_val_metrics": {
+    "accuracy": 0.8870967741935484,
+    "loss": 0.2922128818688854,
+    "macro_f1": 0.8748813431733586,
+    "num_samples": 496
+  },
+  "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_52\\fp32\\checkpoint_best.pt",
+  "device": "cpu",
+  "final_epoch": {
+    "epoch": 50,
+    "is_best": 0,
+    "train_loss": 0.28267896643364165,
+    "val_accuracy": 0.8508064516129032,
+    "val_loss": 0.3719901370425378,
+    "val_macro_f1": 0.8266807993648199
+  },
+  "selection_metric": "val_macro_f1"
+}

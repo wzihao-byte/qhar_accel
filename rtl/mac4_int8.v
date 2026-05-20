@@ -3,10 +3,10 @@
 
 // mac4_int8
 // ---------
-// Four-lane packed INT8 MAC primitive. Each lane consumes one signed INT8
-// activation and one signed INT8 weight from a 32-bit packed word. valid_mask
-// allows padding lanes to contribute zero without changing the packed memory
-// layout.
+// Packed INT8 MAC primitive. Each lane consumes one signed INT8 activation and
+// one signed INT8 weight from a packed word. valid_mask allows padding lanes to
+// contribute zero without changing the packed memory layout. The historical
+// default is four lanes; cost-down profiles can instantiate fewer lanes.
 
 module mac4_int8 #(
     parameter DATA_WIDTH = `INT8_WIDTH,
@@ -21,49 +21,44 @@ module mac4_int8 #(
     output wire signed [ACC_WIDTH-1:0]       acc_out
 );
 
-    wire signed [DATA_WIDTH-1:0] act0;
-    wire signed [DATA_WIDTH-1:0] act1;
-    wire signed [DATA_WIDTH-1:0] act2;
-    wire signed [DATA_WIDTH-1:0] act3;
-    wire signed [DATA_WIDTH-1:0] weight0;
-    wire signed [DATA_WIDTH-1:0] weight1;
-    wire signed [DATA_WIDTH-1:0] weight2;
-    wire signed [DATA_WIDTH-1:0] weight3;
+    wire signed [ACC_WIDTH-1:0] prod_ext [0:LANES-1];
 
-    assign act0    = act_pack[0*DATA_WIDTH +: DATA_WIDTH];
-    assign act1    = act_pack[1*DATA_WIDTH +: DATA_WIDTH];
-    assign act2    = act_pack[2*DATA_WIDTH +: DATA_WIDTH];
-    assign act3    = act_pack[3*DATA_WIDTH +: DATA_WIDTH];
-    assign weight0 = weight_pack[0*DATA_WIDTH +: DATA_WIDTH];
-    assign weight1 = weight_pack[1*DATA_WIDTH +: DATA_WIDTH];
-    assign weight2 = weight_pack[2*DATA_WIDTH +: DATA_WIDTH];
-    assign weight3 = weight_pack[3*DATA_WIDTH +: DATA_WIDTH];
+    genvar lane;
+    generate
+        for (lane = 0; lane < LANES; lane = lane + 1) begin : g_lane
+            wire signed [DATA_WIDTH-1:0] act_lane;
+            wire signed [DATA_WIDTH-1:0] weight_lane;
+            (* use_dsp = "yes" *) wire signed [(2*DATA_WIDTH)-1:0] prod_raw;
 
-    (* use_dsp = "yes" *) wire signed [(2*DATA_WIDTH)-1:0] prod0_raw;
-    (* use_dsp = "yes" *) wire signed [(2*DATA_WIDTH)-1:0] prod1_raw;
-    (* use_dsp = "yes" *) wire signed [(2*DATA_WIDTH)-1:0] prod2_raw;
-    (* use_dsp = "yes" *) wire signed [(2*DATA_WIDTH)-1:0] prod3_raw;
+            assign act_lane    = act_pack[lane*DATA_WIDTH +: DATA_WIDTH];
+            assign weight_lane = weight_pack[lane*DATA_WIDTH +: DATA_WIDTH];
+            assign prod_raw    = act_lane * weight_lane;
+            assign prod_ext[lane] = valid_mask[lane]
+                ? {{(ACC_WIDTH-(2*DATA_WIDTH)){prod_raw[(2*DATA_WIDTH)-1]}}, prod_raw}
+                : {ACC_WIDTH{1'b0}};
+        end
+    endgenerate
 
-    wire signed [ACC_WIDTH-1:0] prod0_ext;
-    wire signed [ACC_WIDTH-1:0] prod1_ext;
-    wire signed [ACC_WIDTH-1:0] prod2_ext;
-    wire signed [ACC_WIDTH-1:0] prod3_ext;
+    reg signed [ACC_WIDTH-1:0] mac_sum_r;
+    integer sum_lane;
+    wire signed [ACC_WIDTH:0] acc_sum_ext;
 
-    assign prod0_raw = act0 * weight0;
-    assign prod1_raw = act1 * weight1;
-    assign prod2_raw = act2 * weight2;
-    assign prod3_raw = act3 * weight3;
+    localparam signed [ACC_WIDTH-1:0] ACC_MAX = {1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH-1:0] ACC_MIN = {1'b1, {(ACC_WIDTH-1){1'b0}}};
+    localparam signed [ACC_WIDTH:0] ACC_MAX_EXT = {1'b0, 1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH:0] ACC_MIN_EXT = {1'b1, 1'b1, {(ACC_WIDTH-1){1'b0}}};
 
-    assign prod0_ext = valid_mask[0] ? {{(ACC_WIDTH-(2*DATA_WIDTH)){prod0_raw[(2*DATA_WIDTH)-1]}}, prod0_raw}
-                                     : {ACC_WIDTH{1'b0}};
-    assign prod1_ext = valid_mask[1] ? {{(ACC_WIDTH-(2*DATA_WIDTH)){prod1_raw[(2*DATA_WIDTH)-1]}}, prod1_raw}
-                                     : {ACC_WIDTH{1'b0}};
-    assign prod2_ext = valid_mask[2] ? {{(ACC_WIDTH-(2*DATA_WIDTH)){prod2_raw[(2*DATA_WIDTH)-1]}}, prod2_raw}
-                                     : {ACC_WIDTH{1'b0}};
-    assign prod3_ext = valid_mask[3] ? {{(ACC_WIDTH-(2*DATA_WIDTH)){prod3_raw[(2*DATA_WIDTH)-1]}}, prod3_raw}
-                                     : {ACC_WIDTH{1'b0}};
+    always @(*) begin
+        mac_sum_r = {ACC_WIDTH{1'b0}};
+        for (sum_lane = 0; sum_lane < LANES; sum_lane = sum_lane + 1) begin
+            mac_sum_r = mac_sum_r + prod_ext[sum_lane];
+        end
+    end
 
-    assign mac_sum = prod0_ext + prod1_ext + prod2_ext + prod3_ext;
-    assign acc_out = acc_in + mac_sum;
+    assign acc_sum_ext = {acc_in[ACC_WIDTH-1], acc_in} + {mac_sum_r[ACC_WIDTH-1], mac_sum_r};
+    assign mac_sum = mac_sum_r;
+    assign acc_out = (acc_sum_ext > ACC_MAX_EXT) ? ACC_MAX :
+                     (acc_sum_ext < ACC_MIN_EXT) ? ACC_MIN :
+                     acc_sum_ext[ACC_WIDTH-1:0];
 
 endmodule

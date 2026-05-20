@@ -11,9 +11,12 @@ Unit tests target individual RTL blocks with deterministic examples:
 - `tb_sat_int8.v` verifies signed INT32 to INT8 saturation at zero, in-range values, boundaries, and out-of-range values.
 - `tb_requantize.v` verifies signed INT32 multiplier-shift requantization followed by INT8 saturation.
 - `tb_requantize_pipe.v` verifies the four-stage pipelined version of the same requantization contract.
+- `tb_residual_add_requant_int8.v` verifies the HWTcnCSI residual scale-alignment add, including positive, negative, shift, and saturation cases.
 - `tb_fc_engine.v` verifies a small fully connected layer with hand-computed outputs.
 - `tb_conv1d_engine.v` reads Python-exported tiny vectors and compares raw INT32 Conv1D outputs.
 - `tb_conv1d_engine_mc.v` verifies the BRAM-port multi-cycle Conv1D engine and its channel-major flattening formulas.
+- `tb_depthwise_conv1d_engine_mc.v` verifies the BRAM-port multi-cycle dilated depthwise engine.
+- `tb_pointwise_conv1d_engine_mc.v` verifies the BRAM-port 1x1 pointwise channel-mixing engine.
 - `tb_gap_engine_mc.v` verifies BRAM-port multi-cycle global average pooling over signed INT8 activations.
 - `tb_depthwise_conv1d.v` verifies a tiny dilated depthwise Conv1D with hard-coded expected INT32 outputs.
 - `tb_pointwise_conv1d.v` verifies a tiny pointwise Conv1D channel-mixing layer with hard-coded expected INT32 outputs.
@@ -48,15 +51,27 @@ python -m python.export_test_vectors --tiny_rtl_demo --out_dir tb/vectors
 It compares final INT32 logits and prints `PASS` on exact match or `FAIL` with
 the failing index, expected value, and actual value.
 
-The HWTcnCSI RTL extensions are intentionally verified as standalone unit tests
-for now. A future integration test can connect:
+The HWTcnCSI RTL extensions are also verified with block-level vector tests:
 
 ```text
-Depthwise Conv1D -> requantize -> ReLU -> Pointwise Conv1D -> requantize
+block1: depthwise -> requantize -> pointwise -> requantize -> residual add -> ReLU
+block2: depthwise -> requantize -> pointwise -> requantize -> ReLU
+block3: depthwise -> requantize -> pointwise -> requantize -> ReLU
 ```
 
-after the arithmetic blocks have been aligned against the Python INT8 golden
-model.
+`tb_hw_tcn_csi_block.v` runs these three configurations against the exported
+`tb/vectors/hw_tcn_csi` layer boundaries for all four exported samples.
+
+`tb_hw_tcn_csi_top_mc.v` verifies the first full HWTcnCSI runtime-loadable top
+against the same exported corpus. It loads inputs, weights, biases, and all
+requantization constants through `cfg_*`, then checks all seven INT8 logits and
+the argmax class for four sample vectors.
+
+`tb_hw_tcn_csi_top_mc_seq.v` verifies the synthesis-oriented sequenced
+BRAM-engine top against the same HWTcnCSI corpus.
+
+`tb_hw_tcn_csi_top_axi.v` verifies the AXI4-Lite control/status path and the
+AXI4-Stream input/weight loaders around `hw_tcn_csi_top_mc_seq`.
 
 ## Level 2.5: Tiny INT8 Top Integration Test
 
@@ -112,6 +127,14 @@ RTL simulation uses selected tiny vectors to prove arithmetic and memory order.
 Future RTL tests can load full exported vectors from `tb/vectors/` once the
 streaming Conv1D and top-level engines are complete.
 
+For HWTcnCSI, `scripts/run_export_hw_tcn_vectors.ps1` exports a hardware-mode
+RTL vector corpus under `tb/vectors/hw_tcn_csi`. The corpus includes input
+samples, every HWTcnCSI INT8 layer boundary, GAP, logits, weights, biases,
+and per-step M/S requantization files. The manifest records
+`"requant_mode": "hardware_round"` because these vectors are intended for
+bit-exact RTL comparison using the rounded hardware requantization contract,
+not for preserving the original floating-point-rounded PTQ accuracy reference.
+
 ## Logging
 
 `scripts/run_iverilog.ps1` writes compile and simulation logs under
@@ -125,13 +148,28 @@ The script runs the existing tests:
 
 ```text
 tb_mac_unit
+tb_mac4_int8
+tb_bram_sp_pack4_i8
 tb_fc_engine
 tb_conv1d_engine
 tb_conv1d_engine_mc
+tb_conv1d_engine_mc_pack4
+tb_conv1d_engine_mc_pack4_lb
+tb_conv1d_engine_mc_pack4_lb_lanes2
+tb_depthwise_conv1d_engine_mc
+tb_pointwise_conv1d_engine_mc
 tb_gap_engine_mc
 tb_qhar_top
 tb_qhar_tiny_int8_top
 tb_qhar_tiny_int8_top_mc
+tb_qhar_tiny_int8_top_mc_golden
+tb_qhar_tiny_int8_top_mc_cost
+tb_hw_tcn_csi_block1
+tb_hw_tcn_csi_block2
+tb_hw_tcn_csi_block3
+tb_hw_tcn_csi_top_mc
+tb_hw_tcn_csi_top_mc_seq
+tb_hw_tcn_csi_top_axi
 ```
 
 and the HWTcnCSI-support tests:
@@ -140,6 +178,7 @@ and the HWTcnCSI-support tests:
 tb_sat_int8
 tb_requantize
 tb_requantize_pipe
+tb_residual_add_requant_int8
 tb_depthwise_conv1d
 tb_pointwise_conv1d
 ```

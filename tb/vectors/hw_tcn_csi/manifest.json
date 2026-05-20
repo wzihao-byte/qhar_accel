@@ -1,0 +1,296 @@
+{
+  "activation_scales": {
+    "block1_dw": {
+      "dtype": "int8",
+      "scale": 1.0939953421044537,
+      "zero_point": 0
+    },
+    "block1_pw": {
+      "dtype": "int8",
+      "scale": 0.5782310906357653,
+      "zero_point": 0
+    },
+    "block1_relu": {
+      "dtype": "int8",
+      "scale": 1.937616663654958,
+      "zero_point": 0
+    },
+    "block1_residual": {
+      "dtype": "int8",
+      "scale": 1.937616663654958,
+      "zero_point": 0
+    },
+    "block2_dw": {
+      "dtype": "int8",
+      "scale": 2.447182722917692,
+      "zero_point": 0
+    },
+    "block2_pw": {
+      "dtype": "int8",
+      "scale": 2.43454460083969,
+      "zero_point": 0
+    },
+    "block2_relu": {
+      "dtype": "int8",
+      "scale": 1.6665923351377954,
+      "zero_point": 0
+    },
+    "block3_dw": {
+      "dtype": "int8",
+      "scale": 0.7227056308055487,
+      "zero_point": 0
+    },
+    "block3_pw": {
+      "dtype": "int8",
+      "scale": 1.03592399537094,
+      "zero_point": 0
+    },
+    "block3_relu": {
+      "dtype": "int8",
+      "scale": 1.009892140786479,
+      "zero_point": 0
+    },
+    "gap": {
+      "dtype": "int8",
+      "scale": 0.3231369378998524,
+      "zero_point": 0
+    },
+    "input": {
+      "dtype": "int8",
+      "scale": 0.23624803137591505,
+      "zero_point": 0
+    },
+    "logits": {
+      "dtype": "int8",
+      "scale": 0.3318257069024514,
+      "zero_point": 0
+    },
+    "stem": {
+      "dtype": "int8",
+      "scale": 1.8552022618571604,
+      "zero_point": 0
+    }
+  },
+  "dataset": {
+    "channels": 90,
+    "name": "ut_har",
+    "num_classes": 7,
+    "time_steps": 250
+  },
+  "description": "RTL test vectors for HWTcnCSI INT8 golden model.",
+  "flatten_order": {
+    "activation_[C,T]": "for c in range(C): for t in range(T): write x[c,t]",
+    "vector_[N]": "for n in range(N): write x[n]",
+    "weight_[O,I,K]": "for o in range(O): for i in range(I): for k in range(K): write w[o,i,k]",
+    "weight_[O,I]": "for o in range(O): for i in range(I): write w[o,i]"
+  },
+  "format_version": 1,
+  "integer_text_format": "one signed decimal integer per line",
+  "model": "HWTcnCSI",
+  "model_arrays": {
+    "biases_int32": {
+      "block1_dw_bias": "biases/block1_dw_bias_int32.hex",
+      "block1_pw_bias": "biases/block1_pw_bias_int32.hex",
+      "block2_dw_bias": "biases/block2_dw_bias_int32.hex",
+      "block2_pw_bias": "biases/block2_pw_bias_int32.hex",
+      "block3_dw_bias": "biases/block3_dw_bias_int32.hex",
+      "block3_pw_bias": "biases/block3_pw_bias_int32.hex",
+      "fc_bias": "biases/fc_bias_int32.hex",
+      "stem_bias": "biases/stem_bias_int32.hex"
+    },
+    "requantization": {
+      "block1_dw_acc_to_block1_dw": "requant/block1_dw_acc_to_block1_dw_m_s.hex",
+      "block1_pw_acc_to_block1_pw": "requant/block1_pw_acc_to_block1_pw_m_s.hex",
+      "block1_pw_to_block1_residual": "requant/block1_pw_to_block1_residual_m_s.hex",
+      "block1_residual_to_block1_relu": "requant/block1_residual_to_block1_relu_m_s.hex",
+      "block2_dw_acc_to_block2_dw": "requant/block2_dw_acc_to_block2_dw_m_s.hex",
+      "block2_pw_acc_to_block2_pw": "requant/block2_pw_acc_to_block2_pw_m_s.hex",
+      "block2_pw_to_block2_relu": "requant/block2_pw_to_block2_relu_m_s.hex",
+      "block3_dw_acc_to_block3_dw": "requant/block3_dw_acc_to_block3_dw_m_s.hex",
+      "block3_pw_acc_to_block3_pw": "requant/block3_pw_acc_to_block3_pw_m_s.hex",
+      "block3_pw_to_block3_relu": "requant/block3_pw_to_block3_relu_m_s.hex",
+      "fc_acc_to_logits": "requant/fc_acc_to_logits_m_s.hex",
+      "gap_sum_to_gap": "requant/gap_sum_to_gap_m_s.hex",
+      "stem_acc_to_stem": "requant/stem_acc_to_stem_m_s.hex",
+      "stem_to_block1_residual": "requant/stem_to_block1_residual_m_s.hex"
+    },
+    "weights_int8": {
+      "block1_dw_weight": "weights/block1_dw_weight_int8.hex",
+      "block1_pw_weight": "weights/block1_pw_weight_int8.hex",
+      "block2_dw_weight": "weights/block2_dw_weight_int8.hex",
+      "block2_pw_weight": "weights/block2_pw_weight_int8.hex",
+      "block3_dw_weight": "weights/block3_dw_weight_int8.hex",
+      "block3_pw_weight": "weights/block3_pw_weight_int8.hex",
+      "fc_weight": "weights/fc_weight_int8.hex",
+      "stem_weight": "weights/stem_weight_int8.hex"
+    }
+  },
+  "model_name": "hw_tcn_csi",
+  "num_samples": 4,
+  "paths": {
+    "checkpoint": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\qat\\checkpoint_best.pt",
+    "config": "C:\\Users\\Howie\\Desktop\\qhar_accel\\configs\\ut_har_hw_tcn_csi.yaml",
+    "out_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\tb\\vectors\\hw_tcn_csi",
+    "quant_dir": "C:\\Users\\Howie\\Desktop\\qhar_accel\\reports\\multiseed\\ut_har_hw_tcn_csi\\seed_42\\qat_int8"
+  },
+  "quant_params_file": "quant_params.json",
+  "requant_mode": "hardware_round",
+  "samples": [
+    {
+      "files": {
+        "block1_dw_int8": "block1_dw_int8_sample_0.hex",
+        "block1_pw_int8": "block1_pw_int8_sample_0.hex",
+        "block1_relu_int8": "block1_relu_int8_sample_0.hex",
+        "block1_residual_int8": "block1_residual_int8_sample_0.hex",
+        "block2_dw_int8": "block2_dw_int8_sample_0.hex",
+        "block2_pw_int8": "block2_pw_int8_sample_0.hex",
+        "block2_relu_int8": "block2_relu_int8_sample_0.hex",
+        "block3_dw_int8": "block3_dw_int8_sample_0.hex",
+        "block3_pw_int8": "block3_pw_int8_sample_0.hex",
+        "block3_relu_int8": "block3_relu_int8_sample_0.hex",
+        "gap_int8": "gap_int8_sample_0.hex",
+        "input_int8": "input_int8_sample_0.hex",
+        "logits_int8": "logits_int8_sample_0.hex",
+        "stem_int8": "stem_int8_sample_0.hex"
+      },
+      "int8_prediction": 0,
+      "label": 0,
+      "sample_index": 0
+    },
+    {
+      "files": {
+        "block1_dw_int8": "block1_dw_int8_sample_1.hex",
+        "block1_pw_int8": "block1_pw_int8_sample_1.hex",
+        "block1_relu_int8": "block1_relu_int8_sample_1.hex",
+        "block1_residual_int8": "block1_residual_int8_sample_1.hex",
+        "block2_dw_int8": "block2_dw_int8_sample_1.hex",
+        "block2_pw_int8": "block2_pw_int8_sample_1.hex",
+        "block2_relu_int8": "block2_relu_int8_sample_1.hex",
+        "block3_dw_int8": "block3_dw_int8_sample_1.hex",
+        "block3_pw_int8": "block3_pw_int8_sample_1.hex",
+        "block3_relu_int8": "block3_relu_int8_sample_1.hex",
+        "gap_int8": "gap_int8_sample_1.hex",
+        "input_int8": "input_int8_sample_1.hex",
+        "logits_int8": "logits_int8_sample_1.hex",
+        "stem_int8": "stem_int8_sample_1.hex"
+      },
+      "int8_prediction": 3,
+      "label": 0,
+      "sample_index": 1
+    },
+    {
+      "files": {
+        "block1_dw_int8": "block1_dw_int8_sample_2.hex",
+        "block1_pw_int8": "block1_pw_int8_sample_2.hex",
+        "block1_relu_int8": "block1_relu_int8_sample_2.hex",
+        "block1_residual_int8": "block1_residual_int8_sample_2.hex",
+        "block2_dw_int8": "block2_dw_int8_sample_2.hex",
+        "block2_pw_int8": "block2_pw_int8_sample_2.hex",
+        "block2_relu_int8": "block2_relu_int8_sample_2.hex",
+        "block3_dw_int8": "block3_dw_int8_sample_2.hex",
+        "block3_pw_int8": "block3_pw_int8_sample_2.hex",
+        "block3_relu_int8": "block3_relu_int8_sample_2.hex",
+        "gap_int8": "gap_int8_sample_2.hex",
+        "input_int8": "input_int8_sample_2.hex",
+        "logits_int8": "logits_int8_sample_2.hex",
+        "stem_int8": "stem_int8_sample_2.hex"
+      },
+      "int8_prediction": 0,
+      "label": 0,
+      "sample_index": 2
+    },
+    {
+      "files": {
+        "block1_dw_int8": "block1_dw_int8_sample_3.hex",
+        "block1_pw_int8": "block1_pw_int8_sample_3.hex",
+        "block1_relu_int8": "block1_relu_int8_sample_3.hex",
+        "block1_residual_int8": "block1_residual_int8_sample_3.hex",
+        "block2_dw_int8": "block2_dw_int8_sample_3.hex",
+        "block2_pw_int8": "block2_pw_int8_sample_3.hex",
+        "block2_relu_int8": "block2_relu_int8_sample_3.hex",
+        "block3_dw_int8": "block3_dw_int8_sample_3.hex",
+        "block3_pw_int8": "block3_pw_int8_sample_3.hex",
+        "block3_relu_int8": "block3_relu_int8_sample_3.hex",
+        "gap_int8": "gap_int8_sample_3.hex",
+        "input_int8": "input_int8_sample_3.hex",
+        "logits_int8": "logits_int8_sample_3.hex",
+        "stem_int8": "stem_int8_sample_3.hex"
+      },
+      "int8_prediction": 0,
+      "label": 0,
+      "sample_index": 3
+    }
+  ],
+  "tensor_shapes": {
+    "block1_dw_int8": [
+      32,
+      250
+    ],
+    "block1_pw_int8": [
+      32,
+      250
+    ],
+    "block1_relu_int8": [
+      32,
+      250
+    ],
+    "block1_residual_int8": [
+      32,
+      250
+    ],
+    "block2_dw_int8": [
+      32,
+      250
+    ],
+    "block2_pw_int8": [
+      48,
+      250
+    ],
+    "block2_relu_int8": [
+      48,
+      250
+    ],
+    "block3_dw_int8": [
+      48,
+      250
+    ],
+    "block3_pw_int8": [
+      64,
+      250
+    ],
+    "block3_relu_int8": [
+      64,
+      250
+    ],
+    "gap_int8": [
+      64
+    ],
+    "input_int8": [
+      90,
+      250
+    ],
+    "logits_int8": [
+      7
+    ],
+    "stem_int8": [
+      32,
+      250
+    ]
+  },
+  "vector_exports": {
+    "block1_dw_int8": "block1_dw_int8_sample_{idx}.hex",
+    "block1_pw_int8": "block1_pw_int8_sample_{idx}.hex",
+    "block1_relu_int8": "block1_relu_int8_sample_{idx}.hex",
+    "block1_residual_int8": "block1_residual_int8_sample_{idx}.hex",
+    "block2_dw_int8": "block2_dw_int8_sample_{idx}.hex",
+    "block2_pw_int8": "block2_pw_int8_sample_{idx}.hex",
+    "block2_relu_int8": "block2_relu_int8_sample_{idx}.hex",
+    "block3_dw_int8": "block3_dw_int8_sample_{idx}.hex",
+    "block3_pw_int8": "block3_pw_int8_sample_{idx}.hex",
+    "block3_relu_int8": "block3_relu_int8_sample_{idx}.hex",
+    "gap_int8": "gap_int8_sample_{idx}.hex",
+    "input_int8": "input_int8_sample_{idx}.hex",
+    "logits_int8": "logits_int8_sample_{idx}.hex",
+    "stem_int8": "stem_int8_sample_{idx}.hex"
+  }
+}

@@ -1,0 +1,12 @@
+# HWTcnCSI sequenced implementation wrapper, PERF stretch profile on Artix-7 35T.
+model: hw_tcn_csi
+top: hw_tcn_csi_top_mc_seq_impl
+part: xc7a35tcpg236-1
+clock_period_ns: 10.0
+profile: PERF
+budget:
+  LUT: 20800
+  FF: 41600
+  BRAM: 50
+  DSP: 90
+  utilization_pct_max: 70

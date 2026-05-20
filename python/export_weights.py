@@ -10,19 +10,6 @@ import numpy as np
 from .utils import ensure_dir, resolve_project_path
 
 
-WEIGHT_EXPORTS = {
-    "conv1_weight": "conv1_weight_int8.hex",
-    "conv2_weight": "conv2_weight_int8.hex",
-    "fc_weight": "fc_weight_int8.hex",
-}
-
-BIAS_EXPORTS = {
-    "conv1_bias": "conv1_bias_int32.hex",
-    "conv2_bias": "conv2_bias_int32.hex",
-    "fc_bias": "fc_bias_int32.hex",
-}
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Export INT8/INT32 weights for RTL.")
     parser.add_argument(
@@ -48,11 +35,21 @@ def main() -> None:
     weights = np.load(quant_dir / "weights_int8.npz")
     biases = np.load(quant_dir / "biases_int32.npz")
 
-    for array_name, filename in WEIGHT_EXPORTS.items():
-        write_signed_decimal_lines(out_dir / filename, flatten_rtl_order(weights[array_name]))
+    try:
+        for array_name in sorted(weights.files):
+            write_signed_decimal_lines(
+                out_dir / f"{array_name}_int8.hex",
+                flatten_rtl_order(weights[array_name]),
+            )
 
-    for array_name, filename in BIAS_EXPORTS.items():
-        write_signed_decimal_lines(out_dir / filename, flatten_rtl_order(biases[array_name]))
+        for array_name in sorted(biases.files):
+            write_signed_decimal_lines(
+                out_dir / f"{array_name}_int32.hex",
+                flatten_rtl_order(biases[array_name]),
+            )
+    finally:
+        weights.close()
+        biases.close()
 
     shutil.copy2(quant_dir / "quant_params.json", out_dir / "quant_params.json")
     print(f"Exported weight and bias vectors to {out_dir}")

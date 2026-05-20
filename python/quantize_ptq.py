@@ -554,7 +554,7 @@ def symmetric_int8_scale(min_value: float, max_value: float) -> float:
 def approximate_scale_to_multiplier_shift(real_scale: float, num_bits: int = 31) -> tuple[int, int]:
     """Approximate ``real_scale`` as ``M / 2**S`` for hardware requantization.
 
-    The exported hardware path is:
+    The exported hardware truncation path is:
 
     ```text
     requantized = (acc_int32 * M) >> S
@@ -600,6 +600,7 @@ def requant_multiplier_fields(real_multiplier: float) -> dict[str, float | int]:
         "S": right_shift,
         "num_bits": 31,
         "hardware_formula": "(acc_int32 * M) >> S",
+        "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
         "approx_multiplier": approx,
         "approx_error": abs(real_multiplier - approx),
     }
@@ -616,6 +617,7 @@ def integer_multiplier_approximation(real_multiplier: float) -> dict[str, float 
             "S": 0,
             "num_bits": 31,
             "hardware_formula": "(acc_int32 * M) >> S",
+            "hardware_round_formula": "((acc_int32 * M) + (1 << (S - 1))) >> S for S > 0, else acc_int32 * M",
             "approx_multiplier": 0.0,
             "approx_error": 0.0,
         }

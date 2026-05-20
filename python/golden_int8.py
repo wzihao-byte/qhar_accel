@@ -45,6 +45,16 @@ def parse_args() -> argparse.Namespace:
         default=4,
         help="Number of samples whose layer-wise INT8 outputs are saved.",
     )
+    parser.add_argument(
+        "--requant_mode",
+        choices=["float", "hardware", "hardware_round"],
+        default="float",
+        help=(
+            "HWTcnCSI requantization mode. 'float' preserves the original PTQ "
+            "reference; 'hardware' uses exported integer M/S arithmetic; "
+            "'hardware_round' adds 2^(S-1) before the arithmetic right shift."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -76,7 +86,7 @@ def main() -> None:
 
     quant_dir = resolve_project_path(args.quant_dir)
     out_dir = ensure_dir(resolve_project_path(args.out_dir) if args.out_dir else quant_dir)
-    golden = build_int8_golden(config, quant_dir)
+    golden = build_int8_golden(config, quant_dir, requant_mode=str(args.requant_mode))
 
     num_classes = int(dataset_cfg.get("num_classes", 7))
     fp32_result = evaluate_model(
@@ -124,6 +134,7 @@ def main() -> None:
             else 0.0,
             "checkpoint": str(checkpoint_path),
             "quant_dir": str(quant_dir),
+            "requant_mode": str(args.requant_mode),
         },
         out_dir / "fp32_vs_int8_summary.json",
     )
@@ -223,9 +234,15 @@ class Int8TinyCSIGolden:
 
 
 class Int8HWTcnCSIGolden:
-    """Fixed-point-like INT8 forward pass for HWTcnCSI."""
+    """INT8 forward pass for HWTcnCSI.
 
-    def __init__(self, quant_dir: str | Path) -> None:
+    ``requant_mode='float'`` preserves the original PTQ reference policy.
+    ``requant_mode='hardware'`` uses exported integer M/S values so RTL vectors
+    are bit-exact against arithmetic-right-shift hardware. ``hardware_round``
+    uses the same M/S values with a pre-shift rounding offset.
+    """
+
+    def __init__(self, quant_dir: str | Path, requant_mode: str = "float") -> None:
         self.quant_dir = Path(quant_dir)
         self.quant_params = load_json(self.quant_dir / "quant_params.json")
         self.weights = load_npz_arrays(self.quant_dir / "weights_int8.npz")
@@ -234,7 +251,11 @@ class Int8HWTcnCSIGolden:
             name: float(params["scale"])
             for name, params in self.quant_params["activations"].items()
         }
+        self.requant = self.quant_params["requantization"]
         self.time_steps = int(self.quant_params["layers"]["gap"]["time_steps"])
+        if requant_mode not in {"float", "hardware", "hardware_round"}:
+            raise ValueError(f"Unsupported HWTcnCSI requant_mode '{requant_mode}'.")
+        self.requant_mode = requant_mode
 
     def forward(self, x_fp32: torch.Tensor, save_layers: bool = False) -> dict[str, torch.Tensor]:
         x_q = quantize_tensor_to_int8(x_fp32.detach().cpu(), self.scales["input"]).to(torch.int32)
@@ -262,15 +283,27 @@ class Int8HWTcnCSIGolden:
             input_activation="block1_dw",
             output_activation="block1_pw",
         ).to(torch.int32)
-        block1_residual_q = residual_add_int8(
-            block1_pw_q,
-            self.scales["block1_pw"],
-            stem_relu_q,
-            self.scales["stem"],
-            self.scales["block1_residual"],
-        )
-        block1_relu_q = requantize_int8_to_int8(
-            torch.clamp(block1_residual_q, min=0),
+        if self.requant_mode in {"hardware", "hardware_round"}:
+            block1_residual_q = residual_add_int8_with_multiplier_shift(
+                block1_pw_q,
+                int(self.requant["block1_pw_to_block1_residual"]["M"]),
+                int(self.requant["block1_pw_to_block1_residual"]["S"]),
+                stem_relu_q,
+                int(self.requant["stem_to_block1_residual"]["M"]),
+                int(self.requant["stem_to_block1_residual"]["S"]),
+                rounding=self.requant_mode == "hardware_round",
+            )
+        else:
+            block1_residual_q = residual_add_int8(
+                block1_pw_q,
+                self.scales["block1_pw"],
+                stem_relu_q,
+                self.scales["stem"],
+                self.scales["block1_residual"],
+            )
+        block1_relu_q = self._requant_activation(
+            torch.clamp(block1_residual_q, min=0).to(torch.int32),
+            "block1_residual_to_block1_relu",
             self.scales["block1_residual"] / self.scales["block1_relu"],
         ).to(torch.int32)
 
@@ -289,8 +322,9 @@ class Int8HWTcnCSIGolden:
             input_activation="block2_dw",
             output_activation="block2_pw",
         )
-        block2_relu_q = requantize_int8_to_int8(
-            torch.clamp(block2_pw_q, min=0),
+        block2_relu_q = self._requant_activation(
+            torch.clamp(block2_pw_q, min=0).to(torch.int32),
+            "block2_pw_to_block2_relu",
             self.scales["block2_pw"] / self.scales["block2_relu"],
         ).to(torch.int32)
 
@@ -309,14 +343,16 @@ class Int8HWTcnCSIGolden:
             input_activation="block3_dw",
             output_activation="block3_pw",
         )
-        block3_relu_q = requantize_int8_to_int8(
-            torch.clamp(block3_pw_q, min=0),
+        block3_relu_q = self._requant_activation(
+            torch.clamp(block3_pw_q, min=0).to(torch.int32),
+            "block3_pw_to_block3_relu",
             self.scales["block3_pw"] / self.scales["block3_relu"],
         ).to(torch.int32)
 
         gap_sum = block3_relu_q.to(torch.int64).sum(dim=-1)
-        gap_q = requantize_int32_to_int8(
+        gap_q = self._requant_activation(
             gap_sum,
+            "gap_sum_to_gap",
             self.scales["block3_relu"] / (float(self.time_steps) * self.scales["gap"]),
         ).to(torch.int32)
 
@@ -325,8 +361,9 @@ class Int8HWTcnCSIGolden:
             weight=torch.from_numpy(self.weights["fc_weight"].astype(np.int32)),
             bias=torch.from_numpy(self.biases["fc_bias"].astype(np.int32)),
         )
-        logits_q = requantize_int32_to_int8(
+        logits_q = self._requant_activation(
             logits_acc,
+            "fc_acc_to_logits",
             (self.scales["gap"] * float(self.quant_params["weights"]["fc"]["scale"]))
             / self.scales["logits"],
         )
@@ -374,8 +411,9 @@ class Int8HWTcnCSIGolden:
             dilation=dilation,
             groups=groups,
         )
-        return requantize_int32_to_int8(
+        return self._requant_activation(
             acc,
+            f"{layer_name}_acc_to_{output_activation}",
             (
                 self.scales[input_activation]
                 * float(self.quant_params["weights"][layer_name]["scale"])
@@ -383,11 +421,34 @@ class Int8HWTcnCSIGolden:
             / self.scales[output_activation],
         )
 
+    def _requant_activation(
+        self,
+        x: torch.Tensor,
+        requant_key: str,
+        real_multiplier: float,
+    ) -> torch.Tensor:
+        if self.requant_mode in {"hardware", "hardware_round"}:
+            return self._requant_by_key(x, requant_key)
+        return requantize_int32_to_int8(x, real_multiplier)
 
-def build_int8_golden(config: dict[str, Any], quant_dir: str | Path) -> Any:
+    def _requant_by_key(self, x: torch.Tensor, requant_key: str) -> torch.Tensor:
+        params = self.requant[requant_key]
+        return requantize_int32_to_int8_with_multiplier_shift(
+            x,
+            int(params["M"]),
+            int(params["S"]),
+            rounding=self.requant_mode == "hardware_round",
+        )
+
+
+def build_int8_golden(
+    config: dict[str, Any],
+    quant_dir: str | Path,
+    requant_mode: str = "float",
+) -> Any:
     model_name = str(config.get("model", {}).get("name", "tiny_csi_cnn"))
     if model_name == "hw_tcn_csi":
-        return Int8HWTcnCSIGolden(quant_dir)
+        return Int8HWTcnCSIGolden(quant_dir, requant_mode=requant_mode)
     return Int8TinyCSIGolden(quant_dir)
 
 
@@ -533,6 +594,30 @@ def residual_add_int8(
     return torch.clamp(left_q + right_q, -128, 127).to(torch.int8)
 
 
+def residual_add_int8_with_multiplier_shift(
+    left: torch.Tensor,
+    left_multiplier: int,
+    left_shift: int,
+    right: torch.Tensor,
+    right_multiplier: int,
+    right_shift: int,
+    rounding: bool = False,
+) -> torch.Tensor:
+    """Hardware-style residual add without per-branch saturation."""
+
+    left_scaled = left.to(torch.int64) * int(left_multiplier)
+    right_scaled = right.to(torch.int64) * int(right_multiplier)
+    if int(left_shift) > 0:
+        if rounding:
+            left_scaled = left_scaled + (1 << (int(left_shift) - 1))
+        left_scaled = left_scaled >> int(left_shift)
+    if int(right_shift) > 0:
+        if rounding:
+            right_scaled = right_scaled + (1 << (int(right_shift) - 1))
+        right_scaled = right_scaled >> int(right_shift)
+    return torch.clamp(left_scaled + right_scaled, -128, 127).to(torch.int8)
+
+
 def requantize_int32_to_int8(x: torch.Tensor, multiplier: float) -> torch.Tensor:
     q = torch.round(x.to(torch.float32) * float(multiplier))
     return torch.clamp(q, -128, 127).to(torch.int8)
@@ -542,16 +627,20 @@ def requantize_int32_to_int8_with_multiplier_shift(
     x: torch.Tensor,
     integer_multiplier: int,
     right_shift: int,
+    rounding: bool = False,
 ) -> torch.Tensor:
     """Hardware-style requantization hook for later RTL alignment.
 
     The current Python golden path keeps floating-point requantization as the
     correctness reference. This helper mirrors the planned RTL path:
-    ``clip((acc_int32 * M) >> S)``.
+    ``clip((acc_int32 * M) >> S)``. With ``rounding=True`` it mirrors the
+    rounded RTL option ``clip(((acc_int32 * M) + 2^(S-1)) >> S)``.
     """
 
     product = x.to(torch.int64) * int(integer_multiplier)
     if right_shift > 0:
+        if rounding:
+            product = product + (1 << (int(right_shift) - 1))
         shifted = product >> int(right_shift)
     else:
         shifted = product

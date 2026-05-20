@@ -74,6 +74,10 @@ module conv1d_engine_mc #(
     localparam STATE_DONE       = 4'd6;
 
     localparam TOTAL_TAPS = C_IN * K;
+    localparam signed [ACC_WIDTH-1:0] ACC_MAX = {1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH-1:0] ACC_MIN = {1'b1, {(ACC_WIDTH-1){1'b0}}};
+    localparam signed [ACC_WIDTH:0] ACC_MAX_EXT = {1'b0, 1'b0, {(ACC_WIDTH-1){1'b1}}};
+    localparam signed [ACC_WIDTH:0] ACC_MIN_EXT = {1'b1, 1'b1, {(ACC_WIDTH-1){1'b0}}};
 
     reg [3:0]  state;
     reg [31:0] out_ch;
@@ -87,6 +91,10 @@ module conv1d_engine_mc #(
     reg                        tap_pipe_valid_s1;
     reg                        tap_pipe_in_t_valid_s0;
     reg                        tap_pipe_in_t_valid_s1;
+    // Stage-3 register breaks the DSP MAC -> saturating-add carry chain.
+    reg                        mac_valid_s2;
+    reg signed [ACC_WIDTH-1:0] mac_prod_reg;
+    reg                        mac_in_t_valid_s2;
 
     // Combinational helpers
     reg signed [31:0] in_t_w;
@@ -101,6 +109,22 @@ module conv1d_engine_mc #(
     assign product_ext = {{(ACC_WIDTH-(2*DATA_WIDTH)){product[(2*DATA_WIDTH)-1]}}, product};
 
     assign busy = (state != STATE_IDLE) && (state != STATE_DONE);
+
+    function automatic signed [ACC_WIDTH-1:0] sat_acc_add;
+        input signed [ACC_WIDTH-1:0] a;
+        input signed [ACC_WIDTH-1:0] b;
+        reg signed [ACC_WIDTH:0] sum_ext;
+        begin
+            sum_ext = {a[ACC_WIDTH-1], a} + {b[ACC_WIDTH-1], b};
+            if (sum_ext > ACC_MAX_EXT) begin
+                sat_acc_add = ACC_MAX;
+            end else if (sum_ext < ACC_MIN_EXT) begin
+                sat_acc_add = ACC_MIN;
+            end else begin
+                sat_acc_add = sum_ext[ACC_WIDTH-1:0];
+            end
+        end
+    endfunction
 
     always @(*) begin
         in_t_w          = $signed({1'b0, t_idx[30:0]}) * STRIDE
@@ -128,6 +152,9 @@ module conv1d_engine_mc #(
             tap_pipe_valid_s1 <= 1'b0;
             tap_pipe_in_t_valid_s0 <= 1'b0;
             tap_pipe_in_t_valid_s1 <= 1'b0;
+            mac_valid_s2      <= 1'b0;
+            mac_prod_reg      <= {ACC_WIDTH{1'b0}};
+            mac_in_t_valid_s2 <= 1'b0;
             act_rd_addr    <= {ACT_ADDR_W{1'b0}};
             weight_rd_addr <= {W_ADDR_W{1'b0}};
             bias_rd_addr   <= {B_ADDR_W{1'b0}};
@@ -151,6 +178,8 @@ module conv1d_engine_mc #(
                         tap_pipe_valid_s1 <= 1'b0;
                         tap_pipe_in_t_valid_s0 <= 1'b0;
                         tap_pipe_in_t_valid_s1 <= 1'b0;
+                        mac_valid_s2      <= 1'b0;
+                        mac_in_t_valid_s2 <= 1'b0;
                         state         <= STATE_BIAS_ISSUE;
                     end
                 end
@@ -174,18 +203,29 @@ module conv1d_engine_mc #(
                     tap_pipe_valid_s1 <= 1'b0;
                     tap_pipe_in_t_valid_s0 <= 1'b0;
                     tap_pipe_in_t_valid_s1 <= 1'b0;
+                    mac_valid_s2      <= 1'b0;
+                    mac_in_t_valid_s2 <= 1'b0;
                     state          <= STATE_TAP_RUN;
                 end
 
                 STATE_TAP_RUN: begin
-                    if (tap_pipe_valid_s1) begin
+                    // Stage s2: retire registered MAC product into the accumulator.
+                    if (mac_valid_s2) begin
                         consume_count <= consume_count + 32'd1;
-                        if (tap_pipe_in_t_valid_s1) begin
-                            acc <= acc + product_ext;
+                        if (mac_in_t_valid_s2) begin
+                            acc <= sat_acc_add(acc, mac_prod_reg);
                         end
                         if (consume_count == TOTAL_TAPS-1) begin
                             state <= STATE_ELEM_WRITE;
                         end
+                    end
+
+                    // Stage s1 -> s2: latch the freshly-computed MAC product so
+                    // the saturating add fires on its own clock edge.
+                    mac_valid_s2 <= tap_pipe_valid_s1;
+                    if (tap_pipe_valid_s1) begin
+                        mac_prod_reg      <= product_ext;
+                        mac_in_t_valid_s2 <= tap_pipe_in_t_valid_s1;
                     end
 
                     tap_pipe_valid_s1 <= tap_pipe_valid_s0;
@@ -227,6 +267,8 @@ module conv1d_engine_mc #(
                     tap_pipe_valid_s1 <= 1'b0;
                     tap_pipe_in_t_valid_s0 <= 1'b0;
                     tap_pipe_in_t_valid_s1 <= 1'b0;
+                    mac_valid_s2      <= 1'b0;
+                    mac_in_t_valid_s2 <= 1'b0;
                     if (t_idx == T_LEN-1) begin
                         t_idx <= 32'd0;
                         if (out_ch == C_OUT-1) begin

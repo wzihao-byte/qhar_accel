@@ -16,7 +16,8 @@ module qhar_tiny_int8_top_synth #(
     parameter NUM_CLASSES = 3,
     parameter DATA_WIDTH  = 8,
     parameter ACC_WIDTH   = 32,
-    parameter REQUANT_FC  = 0
+    parameter REQUANT_FC  = 0,
+    parameter REQUANT_ROUND = 0
 ) (
     input  wire clk,
     input  wire rst,
@@ -43,7 +44,8 @@ module qhar_tiny_int8_top_synth #(
         .NUM_CLASSES(NUM_CLASSES),
         .DATA_WIDTH(DATA_WIDTH),
         .ACC_WIDTH(ACC_WIDTH),
-        .REQUANT_FC(REQUANT_FC)
+        .REQUANT_FC(REQUANT_FC),
+        .REQUANT_ROUND(REQUANT_ROUND)
     ) core (
         .clk(clk),
         .rst(rst),
