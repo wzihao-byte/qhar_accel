@@ -1,0 +1,301 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 720" role="img" aria-labelledby="title desc">
+  <title id="title">Q-HAR-Accel hw_tcn_csi_top_axi module hierarchy and bus map</title>
+  <desc id="desc">Structural block diagram of hw_tcn_csi_top_axi. Shows the AXI shell submodules, the inner hw_tcn_csi_top_mc_seq core with its FSM controller, 8 compute-engine instances each followed by a combinational requantize block, and the BRAM bank organization. Buses are annotated with widths. Control handshakes are drawn as separate dashed wires from the FSM.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .top { fill: none; stroke: #1f6f68; stroke-width: 3; }
+      .inner { fill: none; stroke: #1f6f68; stroke-width: 2; stroke-dasharray: 6 5; }
+      .group { fill: #ffffff; stroke: #1f6f68; stroke-width: 1.5; }
+      .group-warm { fill: #fff8f1; stroke: #c28132; stroke-width: 1.6; }
+      .axi { fill: #eef6f4; stroke: #1f6f68; stroke-width: 1.4; }
+      .axi-muted { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.2; }
+      .engine { fill: #ffffff; stroke: #1f6f68; stroke-width: 1.6; }
+      .engine-warm { fill: #fff5e6; stroke: #c28132; stroke-width: 1.6; }
+      .req { fill: #eff6ff; stroke: #6aa1d8; stroke-width: 1.2; }
+      .bram { fill: #eff6ff; stroke: #6aa1d8; stroke-width: 1.3; }
+      .fsm { fill: #1f6f68; }
+      .ink { fill: #24292f; font-family: Arial, Helvetica, sans-serif; }
+      .title { font-size: 19px; font-weight: 700; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #1f6f68; font-family: Arial, Helvetica, sans-serif; }
+      .label { font-size: 12px; font-weight: 700; }
+      .small { font-size: 10.5px; }
+      .tiny { font-size: 9.4px; }
+      .muted { fill: #57606a; font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; }
+      .white { fill: #ffffff; font-family: Arial, Helvetica, sans-serif; font-size: 10px; font-weight: 700; }
+      .bus { stroke: #1f6f68; stroke-width: 2; fill: none; marker-end: url(#arr); }
+      .bus-thin { stroke: #1f6f68; stroke-width: 1.4; fill: none; marker-end: url(#arr); }
+      .bus-soft { stroke: #8c959f; stroke-width: 1.4; fill: none; marker-end: url(#arrSoft); }
+      .ctrl { stroke: #c28132; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrWarm); }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f6f68"/>
+    </marker>
+    <marker id="arrSoft" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8c959f"/>
+    </marker>
+    <marker id="arrWarm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c28132"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1080" height="720" rx="18"/>
+  <text class="ink title" x="32" y="32">Figure A &#8212; hw_tcn_csi_top_axi module hierarchy and bus map</text>
+  <text class="muted" x="32" y="50">Solid arrows: data path. Dashed orange: FSM start/done control. Bus widths next to each line.</text>
+
+  <!-- ============================================================ -->
+  <!-- TOP-LEVEL: hw_tcn_csi_top_axi (outer)                         -->
+  <!-- ============================================================ -->
+  <rect class="top" x="22" y="70" width="1036" height="630" rx="14"/>
+  <rect class="axi" x="22" y="70" width="1036" height="28" rx="14"/>
+  <text class="ink label" x="40" y="89">hw_tcn_csi_top_axi</text>
+  <text class="muted" x="200" y="89">top-level ports: clk, rst, AXI4-Lite slave (17 sig), AXIS input (4 sig), AXIS weight + TID (5 sig), irq</text>
+
+  <!-- Top-level external port stubs along the top -->
+  <text class="ink small" x="40" y="118">clk</text>
+  <text class="ink small" x="78" y="118">rst</text>
+  <text class="ink small" x="120" y="118">s_axi_* (17)</text>
+  <text class="ink small" x="240" y="118">s_axis_input_* (4, [31:0] tdata)</text>
+  <text class="ink small" x="470" y="118">s_axis_weight_* (5, [31:0] tdata, [4:0] tid)</text>
+  <text class="ink small" x="1004" y="118">irq</text>
+  <path class="bus-soft" d="M 50 122 V 142"/>
+  <path class="bus-soft" d="M 90 122 V 142"/>
+  <path class="bus-soft" d="M 170 122 V 142"/>
+  <path class="bus-soft" d="M 320 122 V 142"/>
+  <path class="bus-soft" d="M 580 122 V 142"/>
+  <path class="bus-soft" d="M 1015 142 V 122"/>
+
+  <!-- ============================================================ -->
+  <!-- LAYER 1: AXI shell submodules                                 -->
+  <!-- ============================================================ -->
+  <g>
+    <!-- qhar_axi_lite_regs -->
+    <rect class="axi" x="40" y="142" width="190" height="78" rx="8"/>
+    <text class="ink label" x="58" y="160">qhar_axi_lite_regs</text>
+    <text class="tiny muted" x="58" y="176">CTRL[0]=start pulse</text>
+    <text class="tiny muted" x="58" y="190">CTRL[1]=soft_reset</text>
+    <text class="tiny muted" x="58" y="204">STATUS, CLASS_OUT,</text>
+    <text class="tiny muted" x="58" y="216">LOGIT0..6, IRQ_*</text>
+
+    <!-- qhar_axi_stream_in -->
+    <rect class="axi" x="248" y="142" width="200" height="78" rx="8"/>
+    <text class="ink label" x="266" y="160">qhar_axi_stream_in</text>
+    <text class="tiny muted" x="266" y="176">tdata[7:0] &#8594; cfg_wdata</text>
+    <text class="tiny muted" x="266" y="190">tlast resets cfg_addr</text>
+    <text class="tiny muted" x="266" y="204">cfg_target = 0</text>
+    <text class="tiny muted" x="266" y="216">always tready=1 here</text>
+
+    <!-- qhar_axis_tid_injector: NOT inside top_axi; lives in BD design as a -->
+    <!-- helper because AXI DMA cannot drive TID per packet. Drawn outside    -->
+    <!-- IP boundary visually via stroke-dasharray + muted fill.              -->
+    <rect class="axi-muted" x="466" y="142" width="160" height="78" rx="8" stroke-dasharray="6 4"/>
+    <text class="ink label" x="484" y="160">qhar_axis_tid_injector</text>
+    <text class="tiny muted" x="484" y="176">external helper (see</text>
+    <text class="tiny muted" x="484" y="190">build_block_design.tcl);</text>
+    <text class="tiny muted" x="484" y="204">overrides TID per packet</text>
+    <text class="tiny muted" x="484" y="216">for plain AXI DMA hosts.</text>
+
+    <!-- qhar_axi_stream_weight -->
+    <rect class="axi" x="644" y="142" width="206" height="78" rx="8"/>
+    <text class="ink label" x="662" y="160">qhar_axi_stream_weight</text>
+    <text class="tiny muted" x="662" y="176">tdata[31:0] &#8594; cfg_wdata</text>
+    <text class="tiny muted" x="662" y="190">tid[4:0]   &#8594; cfg_target</text>
+    <text class="tiny muted" x="662" y="204">tlast resets cfg_addr</text>
+    <text class="tiny muted" x="662" y="216">ready_en = !input_tvalid</text>
+
+    <!-- Output latch indicator -->
+    <rect class="axi-muted" x="868" y="142" width="172" height="78" rx="8"/>
+    <text class="ink label" x="886" y="160">latched outputs</text>
+    <text class="tiny muted" x="886" y="176">class_out[2:0]</text>
+    <text class="tiny muted" x="886" y="190">logit0..6 (signed INT8)</text>
+    <text class="tiny muted" x="886" y="204">output_valid, core_done</text>
+    <text class="tiny muted" x="886" y="216">irq = en &amp; status</text>
+  </g>
+
+  <!-- Buses from AXI shell down to core -->
+  <text class="tiny ink" x="86" y="240">start_pulse, soft_reset</text>
+  <path class="ctrl" d="M 135 224 V 264"/>
+  <text class="tiny ink" x="298" y="240">cfg_we, target=0</text>
+  <text class="tiny ink" x="298" y="252">cfg_addr[15:0]</text>
+  <text class="tiny ink" x="298" y="264">cfg_wdata[31:0]</text>
+  <path class="bus" d="M 348 252 V 280"/>
+
+  <text class="tiny ink" x="690" y="240">cfg_we, target=tid[4:0]</text>
+  <text class="tiny ink" x="690" y="252">cfg_addr[15:0]</text>
+  <text class="tiny ink" x="690" y="264">cfg_wdata[31:0]</text>
+  <path class="bus" d="M 740 252 V 280"/>
+
+  <text class="tiny ink" x="886" y="240">readback</text>
+  <path class="bus-soft" d="M 954 264 V 240"/>
+
+  <!-- ============================================================ -->
+  <!-- LAYER 2: hw_tcn_csi_top_mc_seq inner module                   -->
+  <!-- ============================================================ -->
+  <rect class="inner" x="40" y="280" width="1000" height="404" rx="12"/>
+  <rect class="axi" x="40" y="280" width="1000" height="24" rx="12"/>
+  <text class="ink label" x="58" y="297">hw_tcn_csi_top_mc_seq</text>
+  <text class="muted" x="248" y="297">inner core: FSM controller + 8 engines + per-engine combinational requantize + BRAM hierarchy</text>
+
+  <!-- FSM controller -->
+  <rect class="group" x="56" y="316" width="180" height="116" rx="8"/>
+  <text class="h2" x="74" y="334">FSM controller</text>
+  <text class="tiny muted" x="74" y="349">state[4:0], 15 states</text>
+  <text class="tiny muted" x="74" y="363">drives start_pulse per</text>
+  <text class="tiny muted" x="74" y="377">engine, samples done</text>
+  <text class="tiny muted" x="74" y="391">per engine, advances</text>
+  <text class="tiny muted" x="74" y="405">to next state</text>
+  <text class="tiny muted" x="74" y="423">see Figure C timing</text>
+
+  <!-- Engines column -->
+  <rect class="group" x="252" y="316" width="332" height="316" rx="8"/>
+  <text class="h2" x="266" y="334">Compute engine instances</text>
+  <text class="tiny muted" x="266" y="349">each engine owns its accumulator + combinational requantize</text>
+
+  <g>
+    <!-- stem -->
+    <rect class="engine" x="266" y="358" width="208" height="32" rx="6"/>
+    <text class="ink label" x="278" y="378">u_stem</text>
+    <text class="tiny muted" x="350" y="378">conv1d_engine_mc K=5 90&#8594;32</text>
+    <rect class="req" x="482" y="362" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="492" y="377">u_stem_req &#215;M&gt;&gt;S</text>
+
+    <!-- b1_dw -->
+    <rect class="engine" x="266" y="396" width="208" height="32" rx="6"/>
+    <text class="ink label" x="278" y="416">u_b1_dw</text>
+    <text class="tiny muted" x="350" y="416">depthwise k=3 d=1</text>
+    <rect class="req" x="482" y="400" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="492" y="415">u_b1_dw_req</text>
+
+    <!-- b1_pw -->
+    <rect class="engine" x="266" y="434" width="208" height="32" rx="6"/>
+    <text class="ink label" x="278" y="454">u_b1_pw</text>
+    <text class="tiny muted" x="350" y="454">pointwise 32&#8594;32</text>
+    <rect class="req" x="482" y="438" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="492" y="453">u_b1_pw_req</text>
+
+    <!-- residual -->
+    <rect class="engine-warm" x="266" y="472" width="308" height="32" rx="6"/>
+    <text class="ink label" x="278" y="492">u_b1_res</text>
+    <text class="tiny muted" x="350" y="492">residual_add_requant_int8 (2 branches &#215;M, +2^(S-1) round, sat)</text>
+
+    <!-- b2_dw / b2_pw -->
+    <rect class="engine" x="266" y="510" width="208" height="32" rx="6"/>
+    <text class="ink label" x="278" y="530">u_b2_dw</text>
+    <text class="tiny muted" x="350" y="530">depthwise k=3 d=2</text>
+    <rect class="req" x="482" y="514" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="492" y="529">u_b2_dw_req</text>
+
+    <rect class="engine" x="266" y="548" width="208" height="32" rx="6"/>
+    <text class="ink label" x="278" y="568">u_b2_pw</text>
+    <text class="tiny muted" x="350" y="568">pointwise 32&#8594;48</text>
+    <rect class="req" x="482" y="552" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="492" y="567">u_b2_pw_req</text>
+
+    <rect class="engine" x="266" y="586" width="208" height="32" rx="6"/>
+    <text class="ink label" x="278" y="606">u_b3_dw</text>
+    <text class="tiny muted" x="350" y="606">depthwise k=3 d=4</text>
+    <rect class="req" x="482" y="590" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="492" y="605">u_b3_dw_req</text>
+  </g>
+
+  <!-- second engines column for b3_pw, gap, fc -->
+  <g>
+    <rect class="engine" x="266" y="624" width="208" height="0" rx="6"/>
+  </g>
+
+  <!-- engines third row (b3_pw + GAP + FC) just under the box bottom but visible -->
+  <g>
+    <rect class="engine" x="600" y="358" width="200" height="32" rx="6"/>
+    <text class="ink label" x="612" y="378">u_b3_pw</text>
+    <text class="tiny muted" x="678" y="378">pointwise 48&#8594;64</text>
+    <rect class="req" x="808" y="362" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="818" y="377">u_b3_pw_req</text>
+
+    <rect class="engine-warm" x="600" y="396" width="200" height="32" rx="6"/>
+    <text class="ink label" x="612" y="416">gap_state (inline FSM)</text>
+    <text class="tiny muted" x="612" y="426"></text>
+    <rect class="req" x="808" y="400" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="818" y="415">u_gap_req</text>
+
+    <rect class="engine" x="600" y="434" width="200" height="32" rx="6"/>
+    <text class="ink label" x="612" y="454">u_fc</text>
+    <text class="tiny muted" x="678" y="454">fc_engine_bram 64&#8594;7</text>
+    <rect class="req" x="808" y="438" width="92" height="24" rx="6"/>
+    <text class="tiny ink" x="818" y="453">u_fc_req</text>
+  </g>
+
+  <!-- BRAM banks column -->
+  <rect class="group" x="600" y="472" width="424" height="200" rx="8"/>
+  <text class="h2" x="614" y="490">BRAM and register-file banks</text>
+
+  <rect class="bram" x="614" y="498" width="195" height="22" rx="5"/>
+  <text class="ink tiny" x="624" y="513">Weights &#215; 8 (BRAM)</text>
+  <text class="muted tiny" x="730" y="513">20 816 INT8 total</text>
+
+  <rect class="bram" x="614" y="524" width="195" height="22" rx="5"/>
+  <text class="ink tiny" x="624" y="539">Biases &#215; 8 (distRAM)</text>
+  <text class="muted tiny" x="730" y="539">295 INT32 total</text>
+
+  <rect class="bram" x="614" y="550" width="195" height="22" rx="5"/>
+  <text class="ink tiny" x="624" y="565">req_m[14] / req_s[14] regs</text>
+  <text class="muted tiny" x="730" y="565">INT32 / INT8</text>
+
+  <rect class="bram" x="614" y="576" width="195" height="22" rx="5"/>
+  <text class="ink tiny" x="624" y="591">Dedicated act &#215; 5 (BRAM)</text>
+  <text class="muted tiny" x="730" y="591">stem, b1_dw, b1_pw,</text>
+
+  <rect class="bram" x="614" y="602" width="195" height="22" rx="5"/>
+  <text class="muted tiny" x="624" y="617">                  b1_relu, gap</text>
+
+  <rect class="bram" x="813" y="498" width="206" height="22" rx="5"/>
+  <text class="ink tiny" x="823" y="513">u_pp_a (ping-pong A)</text>
+
+  <rect class="bram" x="813" y="524" width="206" height="22" rx="5"/>
+  <text class="ink tiny" x="823" y="539">u_pp_b (ping-pong B)</text>
+
+  <rect class="axi-muted" x="813" y="550" width="206" height="76" rx="5"/>
+  <text class="tiny ink" x="823" y="567">pp_a / pp_b banks are</text>
+  <text class="tiny ink" x="823" y="582">dual-purposed via FSM-gated</text>
+  <text class="tiny ink" x="823" y="597">4:1 muxes (rtl :568-606).</text>
+  <text class="tiny ink" x="823" y="612">Read/write addr-bus belongs</text>
+  <text class="tiny ink" x="823" y="623">to whichever engine is active.</text>
+
+  <text class="tiny muted" x="614" y="650">Each engine connects to its weight/bias/act BRAMs through 4-wire BRAM ports: addr / we / wdata / rdata.</text>
+  <text class="tiny muted" x="614" y="664">cfg bus is broadcast; only the matching cfg_target = N enables that bank's write port for one cycle.</text>
+
+  <!-- Bus from FSM to engines (start/done) -->
+  <path class="ctrl" d="M 236 374 H 264"/>
+  <path class="ctrl" d="M 236 412 H 264"/>
+  <path class="ctrl" d="M 236 450 H 264"/>
+  <path class="ctrl" d="M 236 488 H 264"/>
+  <path class="ctrl" d="M 236 526 H 264"/>
+  <path class="ctrl" d="M 236 564 H 264"/>
+  <path class="ctrl" d="M 236 602 H 264"/>
+  <path class="ctrl" d="M 236 416 C 540 416, 540 374, 598 374"/>
+  <path class="ctrl" d="M 236 416 C 540 416, 540 412, 598 412"/>
+  <path class="ctrl" d="M 236 416 C 540 416, 540 450, 598 450"/>
+
+  <text class="tiny muted" x="124" y="446">start / done</text>
+  <text class="tiny muted" x="124" y="458">&#215; 9 handshakes</text>
+
+  <!-- Data buses from engines into BRAM banks (representative) -->
+  <path class="bus-thin" d="M 800 374 H 600"/>
+  <path class="bus-thin" d="M 800 412 H 600"/>
+  <path class="bus-thin" d="M 800 450 H 600"/>
+  <text class="tiny muted" x="582" y="466">act/weight</text>
+  <text class="tiny muted" x="582" y="478">BRAM ports</text>
+
+  <!-- Output port arrows -->
+  <text class="tiny muted" x="954" y="468">class+logits</text>
+  <path class="bus" d="M 1020 458 V 220"/>
+
+  <!-- ============================================================ -->
+  <!-- LEGEND at bottom                                              -->
+  <!-- ============================================================ -->
+  <rect class="axi-muted" x="22" y="688" width="1036" height="22" rx="8"/>
+  <text class="tiny ink" x="40" y="704">Legend:</text>
+  <text class="tiny muted" x="92" y="704">solid teal = data bus (INT8 / INT32 / addr / wdata)</text>
+  <text class="tiny muted" x="372" y="704">dashed orange = FSM control (start / done)</text>
+  <text class="tiny muted" x="630" y="704">light blue = BRAM / register banks</text>
+  <text class="tiny muted" x="844" y="704">warm fill = residual / GAP stages</text>
+</svg>

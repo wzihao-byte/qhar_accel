@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="title desc">
+  <title id="title">Q-HAR-Accel Simulink-style IP block diagram</title>
+  <desc id="desc">Clean Simulink-style top model of Q-HAR-Accel. External AXI ports feed an AXI shell and HWTcnCSI INT8 core. The diagram highlights the dilation blocks, tensor shapes, hardware-round fixed-point contract, output class/logits, and PPA summary.</desc>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 H 0 V 20" fill="none" stroke="#e8edf3" stroke-width="0.8"/>
+    </pattern>
+    <style>
+      .bg { fill: #fbfbfb; }
+      .grid { fill: url(#grid); opacity: 0.7; }
+      .frame { fill: #ffffff; stroke: #24292f; stroke-width: 2.2; }
+      .head { fill: #f6f8fa; stroke: #24292f; stroke-width: 1.1; }
+      .port { fill: #ffffff; stroke: #24292f; stroke-width: 1.25; }
+      .shell { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.6; }
+      .core { fill: #ecfdf5; stroke: #1f6f68; stroke-width: 1.8; }
+      .stage { fill: #ffffff; stroke: #1f6f68; stroke-width: 1.25; }
+      .stage-hot { fill: #fff8f1; stroke: #c28132; stroke-width: 1.3; }
+      .quant { fill: #fff8f1; stroke: #c28132; stroke-width: 1.5; }
+      .out { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.5; }
+      .badge { fill: #1f6f68; }
+      .ppa { fill: #24292f; }
+      .ink { fill: #24292f; font-family: Arial, Helvetica, sans-serif; }
+      .title { font-size: 20px; font-weight: 700; }
+      .label { font-size: 13px; font-weight: 700; }
+      .small { font-size: 11px; }
+      .tiny { font-size: 9.5px; }
+      .muted { fill: #57606a; font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; }
+      .white { fill: #ffffff; font-family: Arial, Helvetica, sans-serif; font-size: 9.5px; font-weight: 700; }
+      .ppa-text { fill: #ffffff; font-family: Arial, Helvetica, sans-serif; font-size: 14px; font-weight: 700; }
+      .wire { stroke: #24292f; stroke-width: 1.7; fill: none; marker-end: url(#arrBlack); }
+      .bus { stroke: #2563eb; stroke-width: 2.3; fill: none; marker-end: url(#arrBlue); }
+      .data { stroke: #1f6f68; stroke-width: 2.3; fill: none; marker-end: url(#arrGreen); }
+      .qwire { stroke: #c28132; stroke-width: 1.8; stroke-dasharray: 6 4; fill: none; marker-end: url(#arrWarm); }
+    </style>
+    <marker id="arrBlack" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#24292f"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f6f68"/>
+    </marker>
+    <marker id="arrWarm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c28132"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="800" height="500" rx="18"/>
+  <rect class="grid" x="0" y="0" width="800" height="500" rx="18"/>
+  <text class="ink title" x="34" y="33">Q-HAR-Accel: Simulink-style RTL IP model</text>
+  <text class="muted" x="34" y="53">External AXI ports, fixed-point HWTcnCSI core, hardware_round quantization contract, and evaluator PPA headline.</text>
+
+  <!-- External ports -->
+  <rect class="port" x="26" y="96" width="95" height="34" rx="5"/>
+  <text class="ink label" x="43" y="117">AXI4-Lite</text>
+  <text class="muted" x="35" y="144">ctrl/status</text>
+
+  <rect class="port" x="26" y="188" width="95" height="34" rx="5"/>
+  <text class="ink label" x="39" y="209">AXIS CSI</text>
+  <text class="muted" x="43" y="236">INT8 act</text>
+
+  <rect class="port" x="26" y="280" width="95" height="34" rx="5"/>
+  <text class="ink label" x="34" y="301">AXIS weight</text>
+  <text class="muted" x="46" y="328">TID tagged</text>
+
+  <rect class="port" x="684" y="144" width="92" height="34" rx="5"/>
+  <text class="ink label" x="714" y="165">IRQ</text>
+
+  <rect class="port" x="684" y="246" width="92" height="48" rx="5"/>
+  <text class="ink label" x="708" y="267">CLASS</text>
+  <text class="muted" x="700" y="284">logits[0:6]</text>
+
+  <!-- IP frame -->
+  <rect class="frame" x="142" y="78" width="514" height="344" rx="9"/>
+  <rect class="head" x="142" y="78" width="514" height="30" rx="9"/>
+  <text class="ink label" x="160" y="98">hw_tcn_csi_top_axi</text>
+  <text class="muted" x="306" y="98">synthesizable fixed-point AXI IP</text>
+
+  <!-- AXI shell -->
+  <rect class="shell" x="166" y="136" width="136" height="222" rx="8"/>
+  <text class="ink label" x="195" y="158">AXI shell</text>
+  <text class="muted" x="184" y="181">qhar_axi_lite_regs</text>
+  <text class="muted" x="184" y="203">qhar_axi_stream_in</text>
+  <text class="muted" x="184" y="225">qhar_axi_stream_weight</text>
+  <line x1="184" y1="241" x2="284" y2="241" stroke="#93c5fd" stroke-width="1"/>
+  <text class="ink small" x="184" y="263">cfg bus</text>
+  <text class="muted" x="184" y="282">target / addr / data</text>
+  <text class="muted" x="184" y="304">TLAST resets addr</text>
+  <text class="muted" x="184" y="326">output register readback</text>
+
+  <!-- HWTcnCSI core -->
+  <rect class="core" x="326" y="136" width="226" height="222" rx="8"/>
+  <text class="ink label" x="374" y="158">HWTcnCSI core</text>
+  <text class="muted" x="361" y="176">hw_tcn_csi_top_mc_seq</text>
+
+  <rect class="stage" x="350" y="190" width="178" height="25" rx="5"/>
+  <text class="ink small" x="363" y="207">Input CSI</text>
+  <text class="muted" x="443" y="207">[90&#215;250] INT8</text>
+
+  <rect class="stage-hot" x="350" y="222" width="178" height="25" rx="5"/>
+  <text class="ink small" x="363" y="239">Stem k=5</text>
+  <text class="muted" x="438" y="239">90&#8594;32, [32&#215;250]</text>
+
+  <rect class="stage-hot" x="350" y="254" width="178" height="25" rx="5"/>
+  <rect class="badge" x="363" y="259" width="29" height="14" rx="7"/>
+  <text class="white" x="369" y="269">d=1</text>
+  <text class="ink small" x="401" y="271">Block1 32&#8594;32</text>
+  <text class="muted" x="484" y="271">res</text>
+
+  <rect class="stage-hot" x="350" y="286" width="178" height="25" rx="5"/>
+  <rect class="badge" x="363" y="291" width="29" height="14" rx="7"/>
+  <text class="white" x="369" y="301">d=2</text>
+  <text class="ink small" x="401" y="303">Block2 32&#8594;48</text>
+
+  <rect class="stage-hot" x="350" y="318" width="178" height="25" rx="5"/>
+  <rect class="badge" x="363" y="323" width="29" height="14" rx="7"/>
+  <text class="white" x="369" y="333">d=4</text>
+  <text class="ink small" x="401" y="335">Block3 48&#8594;64</text>
+
+  <rect class="stage" x="350" y="350" width="178" height="25" rx="5"/>
+  <text class="ink small" x="363" y="367">GAP [64]  ->  FC [7]</text>
+
+  <!-- Quantization contract -->
+  <rect class="quant" x="326" y="382" width="318" height="28" rx="8"/>
+  <text class="ink label" x="344" y="400">hardware_round:</text>
+  <text class="ink small" x="463" y="400">INT8 -> INT32 acc -> &#215;M>>S -> sat INT8</text>
+
+  <!-- Output block -->
+  <rect class="out" x="580" y="202" width="58" height="88" rx="8"/>
+  <text class="ink label" x="594" y="224">out</text>
+  <text class="muted" x="594" y="244">class</text>
+  <text class="muted" x="594" y="262">logits</text>
+  <text class="muted" x="594" y="280">valid</text>
+
+  <!-- Wires -->
+  <path class="bus" d="M 121 113 H 166"/>
+  <path class="bus" d="M 121 205 H 166"/>
+  <path class="bus" d="M 121 297 H 166"/>
+  <path class="data" d="M 302 247 H 326"/>
+  <path class="qwire" d="M 439 375 V 382"/>
+  <path class="data" d="M 552 246 H 580"/>
+  <path class="wire" d="M 638 224 H 660 V 161 H 684"/>
+  <path class="wire" d="M 638 262 H 684"/>
+
+  <text class="muted" x="308" y="238">INT8 cfg</text>
+  <text class="muted" x="546" y="184">argmax</text>
+
+  <!-- PPA footer -->
+  <rect class="ppa" x="58" y="444" width="684" height="34" rx="10"/>
+  <text class="ppa-text" x="96" y="466">21 k params &#183; 5.09 M MACs/inf &#183; 50 MHz timing-clean &#183; 35T COST</text>
+</svg>

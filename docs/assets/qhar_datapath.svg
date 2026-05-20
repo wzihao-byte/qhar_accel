@@ -1,0 +1,251 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 620" role="img" aria-labelledby="title desc">
+  <title id="title">Q-HAR-Accel datapath microarchitecture</title>
+  <desc id="desc">Microarchitecture detail of one HWTcnCSI compute path: BRAM input/weight read, signed INT8 multiply, INT32 accumulator with bias add, requantize block computing acc times M plus round bias arithmetic right shift, saturation to INT8, ReLU clamp, and write back to the activation BRAM. The lower half details the requantize block internals and the residual_add_requant_int8 dual-branch variant used for block1.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .stage { fill: #ffffff; stroke: #1f6f68; stroke-width: 1.8; }
+      .stage-warm { fill: #fff5e6; stroke: #c28132; stroke-width: 1.8; }
+      .bram { fill: #eff6ff; stroke: #6aa1d8; stroke-width: 1.4; }
+      .reg { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.2; }
+      .panel { fill: #ffffff; stroke: #1f6f68; stroke-width: 1.4; }
+      .panel-warm { fill: #fffaf1; stroke: #c28132; stroke-width: 1.4; }
+      .ink { fill: #24292f; font-family: Arial, Helvetica, sans-serif; }
+      .title { font-size: 19px; font-weight: 700; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #1f6f68; font-family: Arial, Helvetica, sans-serif; }
+      .h2w { font-size: 13px; font-weight: 700; fill: #a15c16; font-family: Arial, Helvetica, sans-serif; }
+      .label { font-size: 12px; font-weight: 700; }
+      .small { font-size: 10.5px; }
+      .tiny { font-size: 9.4px; }
+      .muted { fill: #57606a; font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; }
+      .wire { stroke: #1f6f68; stroke-width: 2; fill: none; marker-end: url(#arr); }
+      .wire-thick { stroke: #1f6f68; stroke-width: 3; fill: none; marker-end: url(#arr); }
+      .wire-warm { stroke: #c28132; stroke-width: 2; fill: none; marker-end: url(#arrWarm); }
+      .pipe { stroke: #1f6f68; stroke-width: 2; stroke-dasharray: 4 3; fill: none; }
+      .ctrl { stroke: #8c959f; stroke-width: 1.3; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrSoft); }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1f6f68"/>
+    </marker>
+    <marker id="arrWarm" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c28132"/>
+    </marker>
+    <marker id="arrSoft" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8c959f"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1080" height="620" rx="18"/>
+  <text class="ink title" x="32" y="32">Figure B &#8212; per-engine fixed-point datapath microarchitecture</text>
+  <text class="muted" x="32" y="50">Bus widths labeled at each stage. Dashed teal verticals mark pipeline register boundaries. Wires below labels carry the same data with one cycle of delay.</text>
+
+  <!-- ============================================================ -->
+  <!-- TOP: representative conv data path                            -->
+  <!-- ============================================================ -->
+  <rect class="panel" x="22" y="68" width="1036" height="260" rx="12"/>
+  <text class="h2" x="40" y="86">One pointwise/depthwise engine (depthwise_conv1d_engine_mc shown; pointwise structurally identical)</text>
+
+  <!-- BRAM read sources -->
+  <rect class="bram" x="38" y="108" width="120" height="64" rx="8"/>
+  <text class="ink label" x="56" y="128">act_rd BRAM</text>
+  <text class="tiny muted" x="56" y="144">addr_rd[A-1:0]</text>
+  <text class="tiny muted" x="56" y="158">rdata[7:0] INT8</text>
+  <text class="tiny muted" x="56" y="170">single-port, sync</text>
+
+  <rect class="bram" x="38" y="186" width="120" height="64" rx="8"/>
+  <text class="ink label" x="56" y="206">weight BRAM</text>
+  <text class="tiny muted" x="56" y="222">addr_rd[W-1:0]</text>
+  <text class="tiny muted" x="56" y="236">rdata[7:0] INT8</text>
+  <text class="tiny muted" x="56" y="248">single-port, sync</text>
+
+  <rect class="bram" x="38" y="264" width="120" height="46" rx="8"/>
+  <text class="ink label" x="56" y="282">bias distRAM</text>
+  <text class="tiny muted" x="56" y="298">rdata[31:0] INT32</text>
+
+  <!-- pipeline register R0 -->
+  <line class="pipe" x1="176" y1="100" x2="176" y2="316"/>
+  <text class="tiny muted" x="160" y="328">R0</text>
+
+  <!-- multiplier -->
+  <rect class="stage" x="194" y="124" width="118" height="60" rx="8"/>
+  <text class="ink label" x="210" y="144">signed mul</text>
+  <text class="tiny muted" x="210" y="160">INT8 &#215; INT8</text>
+  <text class="tiny muted" x="210" y="174">&#8594; INT16 prod</text>
+
+  <!-- arrows feeding the mul -->
+  <path class="wire" d="M 158 138 H 192"/>
+  <path class="wire" d="M 158 214 H 184 V 168 H 192"/>
+
+  <!-- pipeline register R1 -->
+  <line class="pipe" x1="332" y1="100" x2="332" y2="316"/>
+  <text class="tiny muted" x="316" y="328">R1</text>
+
+  <!-- accumulator + bias add -->
+  <rect class="stage" x="350" y="124" width="140" height="84" rx="8"/>
+  <text class="ink label" x="368" y="144">accumulator</text>
+  <text class="tiny muted" x="368" y="160">acc &lt;= acc + prod</text>
+  <text class="tiny muted" x="368" y="174">acc[31:0] INT32</text>
+  <text class="tiny muted" x="368" y="190">on last tap:</text>
+  <text class="tiny muted" x="368" y="200">acc &lt;= acc + bias</text>
+
+  <!-- bias arrow -->
+  <path class="wire" d="M 158 280 H 420 V 212"/>
+  <text class="tiny muted" x="240" y="274">bias[31:0]</text>
+
+  <!-- mul output to accumulator -->
+  <path class="wire" d="M 312 154 H 348"/>
+
+  <!-- pipeline register R2 -->
+  <line class="pipe" x1="510" y1="100" x2="510" y2="316"/>
+  <text class="tiny muted" x="494" y="328">R2</text>
+
+  <!-- requantize box (link to lower detail) -->
+  <rect class="stage-warm" x="528" y="124" width="170" height="84" rx="8"/>
+  <text class="ink label" x="544" y="144">requantize</text>
+  <text class="tiny muted" x="544" y="160">((acc * M) +</text>
+  <text class="tiny muted" x="544" y="174">2^(S-1)) &gt;&gt;&gt; S</text>
+  <text class="tiny muted" x="544" y="190">&#8594; sat_int8</text>
+  <text class="tiny muted" x="544" y="202">see lower-left panel</text>
+
+  <path class="wire" d="M 490 168 H 526"/>
+  <text class="tiny muted" x="494" y="158">[31:0]</text>
+
+  <!-- ReLU -->
+  <line class="pipe" x1="716" y1="100" x2="716" y2="316"/>
+  <text class="tiny muted" x="700" y="328">R3</text>
+
+  <rect class="stage" x="734" y="124" width="118" height="60" rx="8"/>
+  <text class="ink label" x="750" y="144">ReLU clamp</text>
+  <text class="tiny muted" x="750" y="160">y &gt;= 0 ? y : 0</text>
+  <text class="tiny muted" x="750" y="174">INT8 &#8594; INT8</text>
+
+  <path class="wire" d="M 698 168 H 732"/>
+
+  <!-- write-back BRAM -->
+  <line class="pipe" x1="872" y1="100" x2="872" y2="316"/>
+  <text class="tiny muted" x="856" y="328">R4</text>
+
+  <rect class="bram" x="890" y="124" width="148" height="84" rx="8"/>
+  <text class="ink label" x="908" y="144">act_wr BRAM</text>
+  <text class="tiny muted" x="908" y="160">addr_wr[A-1:0]</text>
+  <text class="tiny muted" x="908" y="174">wdata[7:0] INT8</text>
+  <text class="tiny muted" x="908" y="190">we from engine</text>
+
+  <path class="wire" d="M 852 168 H 888"/>
+
+  <!-- FSM control to engine -->
+  <text class="tiny muted" x="56" y="346">FSM driver:</text>
+  <text class="tiny muted" x="124" y="346">start / done / addr counters / last-tap signal</text>
+  <path class="ctrl" d="M 240 350 V 322"/>
+
+  <!-- Pipeline stage labels -->
+  <text class="tiny muted" x="200" y="218">stage 1: read+mul</text>
+  <text class="tiny muted" x="356" y="226">stage 2: MAC + bias</text>
+  <text class="tiny muted" x="540" y="226">stage 3: requantize</text>
+  <text class="tiny muted" x="744" y="218">stage 4: ReLU</text>
+  <text class="tiny muted" x="900" y="226">stage 5: writeback</text>
+
+  <!-- ============================================================ -->
+  <!-- BOTTOM-LEFT: requantize block internals                       -->
+  <!-- ============================================================ -->
+  <rect class="panel" x="22" y="348" width="510" height="252" rx="12"/>
+  <text class="h2" x="40" y="366">requantize (combinational, ROUND=1) &#8212; rtl/requantize.v</text>
+
+  <rect class="reg" x="40" y="384" width="100" height="38" rx="6"/>
+  <text class="ink label" x="56" y="402">acc[31:0]</text>
+  <text class="tiny muted" x="56" y="416">signed INT32</text>
+
+  <rect class="reg" x="40" y="432" width="100" height="38" rx="6"/>
+  <text class="ink label" x="56" y="450">M[31:0]</text>
+  <text class="tiny muted" x="56" y="464">req_m[idx]</text>
+
+  <rect class="stage-warm" x="166" y="396" width="120" height="64" rx="8"/>
+  <text class="ink label" x="186" y="416">signed mul</text>
+  <text class="tiny muted" x="186" y="432">acc &#215; M</text>
+  <text class="tiny muted" x="186" y="446">&#8594; [63:0] INT64</text>
+
+  <path class="wire" d="M 140 403 H 164"/>
+  <path class="wire" d="M 140 451 H 152 V 442 H 164"/>
+
+  <rect class="stage-warm" x="306" y="396" width="106" height="64" rx="8"/>
+  <text class="ink label" x="322" y="416">+ round bias</text>
+  <text class="tiny muted" x="322" y="432">+ (1 &lt;&lt; (S-1))</text>
+  <text class="tiny muted" x="322" y="446">when ROUND=1</text>
+
+  <path class="wire" d="M 286 428 H 304"/>
+
+  <rect class="stage" x="432" y="396" width="80" height="64" rx="8"/>
+  <text class="ink label" x="446" y="416">&gt;&gt;&gt; S</text>
+  <text class="tiny muted" x="446" y="432">arithmetic</text>
+  <text class="tiny muted" x="446" y="446">right shift</text>
+
+  <path class="wire" d="M 412 428 H 430"/>
+
+  <rect class="stage-warm" x="166" y="476" width="120" height="46" rx="8"/>
+  <text class="ink label" x="186" y="494">sat_int8</text>
+  <text class="tiny muted" x="186" y="510">clamp to [-128,127]</text>
+
+  <path class="wire" d="M 472 460 V 500 H 288"/>
+
+  <text class="ink label" x="306" y="500">y_out[7:0]</text>
+  <text class="tiny muted" x="306" y="514">signed INT8</text>
+  <path class="wire" d="M 286 500 H 300"/>
+
+  <!-- S input -->
+  <text class="tiny muted" x="40" y="486">S[7:0]</text>
+  <text class="tiny muted" x="40" y="500">req_s[idx]</text>
+  <path class="ctrl" d="M 78 506 V 528 H 354 V 462"/>
+  <path class="ctrl" d="M 78 506 V 540 H 472 V 462"/>
+
+  <text class="tiny muted" x="40" y="556">All datapath is combinational; one pipeline reg before and one after lives in the calling engine.</text>
+  <text class="tiny muted" x="40" y="572">ROUND=0 disables the round bias (legacy "hardware" mode, retained for comparison).</text>
+  <text class="tiny muted" x="40" y="588">Per-layer (M, S) come from req_m[14] / req_s[14] register file (cfg_target=17 loads it).</text>
+
+  <!-- ============================================================ -->
+  <!-- BOTTOM-RIGHT: residual_add_requant_int8 internals             -->
+  <!-- ============================================================ -->
+  <rect class="panel-warm" x="546" y="348" width="512" height="252" rx="12"/>
+  <text class="h2w" x="566" y="366">residual_add_requant_int8 (PIPELINE=1) &#8212; rtl/residual_add_requant_int8.v</text>
+
+  <rect class="reg" x="562" y="388" width="100" height="36" rx="6"/>
+  <text class="ink label" x="578" y="406">left[7:0]</text>
+  <text class="tiny muted" x="578" y="420">block1_pw branch</text>
+
+  <rect class="reg" x="562" y="436" width="100" height="36" rx="6"/>
+  <text class="ink label" x="578" y="454">right[7:0]</text>
+  <text class="tiny muted" x="578" y="468">stem branch</text>
+
+  <rect class="stage-warm" x="690" y="388" width="120" height="36" rx="6"/>
+  <text class="ink label" x="708" y="408">requant L</text>
+  <text class="tiny muted" x="788" y="408">M_L, S_L</text>
+
+  <rect class="stage-warm" x="690" y="436" width="120" height="36" rx="6"/>
+  <text class="ink label" x="708" y="456">requant R</text>
+  <text class="tiny muted" x="788" y="456">M_R, S_R</text>
+
+  <path class="wire" d="M 662 406 H 688"/>
+  <path class="wire" d="M 662 454 H 688"/>
+
+  <rect class="stage" x="836" y="408" width="80" height="44" rx="6"/>
+  <text class="ink label" x="852" y="426">add</text>
+  <text class="tiny muted" x="850" y="442">INT8+INT8</text>
+
+  <path class="wire" d="M 810 410 H 836"/>
+  <path class="wire" d="M 810 450 H 836"/>
+
+  <line class="pipe" x1="936" y1="378" x2="936" y2="462"/>
+  <text class="tiny muted" x="922" y="370">R</text>
+
+  <rect class="stage-warm" x="950" y="408" width="92" height="44" rx="6"/>
+  <text class="ink label" x="966" y="426">sat_int8</text>
+  <text class="tiny muted" x="966" y="442">[-128,127]</text>
+
+  <path class="wire" d="M 916 430 H 948"/>
+
+  <text class="tiny muted" x="566" y="498">Both branches use the same requantize datapath as the lower-left panel.</text>
+  <text class="tiny muted" x="566" y="514">Each branch's M, S come from its own pair in req_m / req_s; for block1 the pair</text>
+  <text class="tiny muted" x="566" y="530">labels are block1_pw_to_block1_residual (left) and stem_to_block1_residual (right).</text>
+  <text class="tiny muted" x="566" y="546">PIPELINE=1 inserts the dashed R register after the add, before sat_int8.</text>
+  <text class="tiny muted" x="566" y="562">y_out[7:0] feeds the b1_relu activation BRAM through the ReLU clamp in the engine.</text>
+  <text class="tiny muted" x="566" y="582">No equivalent exists for block2/block3: those have no residual.</text>
+</svg>

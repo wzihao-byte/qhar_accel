@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 600" role="img" aria-labelledby="title desc">
+  <title id="title">Q-HAR-Accel one-inference timing diagram</title>
+  <desc id="desc">Waveform showing the FSM state, per-engine start and done pulses, and the AXI-Lite latched status across one full HWTcnCSI inference. Time advances left to right. Stage widths are not drawn to literal cycle scale; they are ordered to illustrate the sequential, non-overlapping schedule that the controller enforces.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .axis { stroke: #57606a; stroke-width: 1; fill: none; }
+      .grid { stroke: #d0d7de; stroke-width: 0.6; fill: none; stroke-dasharray: 2 3; }
+      .wave-bus { fill: #ffffff; stroke: #1f6f68; stroke-width: 1.6; }
+      .wave-bus-warm { fill: #fff5e6; stroke: #c28132; stroke-width: 1.6; }
+      .wave-pulse { fill: #1f6f68; stroke: #1f6f68; stroke-width: 0; }
+      .wave-pulse-warm { fill: #c28132; stroke: #c28132; stroke-width: 0; }
+      .wave-low { stroke: #1f6f68; stroke-width: 1.6; fill: none; }
+      .ink { fill: #24292f; font-family: Arial, Helvetica, sans-serif; }
+      .title { font-size: 19px; font-weight: 700; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #1f6f68; font-family: Arial, Helvetica, sans-serif; }
+      .label { font-size: 12px; font-weight: 700; }
+      .small { font-size: 10.5px; }
+      .tiny { font-size: 9.4px; }
+      .signal { font-size: 11px; font-weight: 700; fill: #24292f; font-family: Consolas, "Courier New", monospace; }
+      .muted { fill: #57606a; font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; }
+      .stagelabel { font-family: Arial, Helvetica, sans-serif; font-size: 10px; font-weight: 700; fill: #24292f; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1080" height="600" rx="18"/>
+  <text class="ink title" x="32" y="32">Figure C &#8212; one HWTcnCSI inference, FSM and engine handshake timing</text>
+  <text class="muted" x="32" y="50">Time advances left to right. Stage widths illustrate ordering, not literal cycle counts. Orange bars: WALK / residual stages.</text>
+
+  <!-- ============================================================ -->
+  <!-- Signal name column                                            -->
+  <!-- ============================================================ -->
+  <g class="signal">
+    <text x="36" y="100">clk</text>
+    <text x="36" y="142">soft_reset</text>
+    <text x="36" y="184">start_pulse</text>
+    <text x="36" y="226">state[4:0]</text>
+    <text x="36" y="278">stem_start</text>
+    <text x="36" y="298">stem_done</text>
+    <text x="36" y="320">b1_dw / b1_pw / b1_res</text>
+    <text x="36" y="362">b2_dw / b2_pw / b2_walk</text>
+    <text x="36" y="404">b3_dw / b3_pw / b3_walk</text>
+    <text x="36" y="446">gap_state / fc / argmax</text>
+    <text x="36" y="486">output_valid</text>
+    <text x="36" y="508">core_done</text>
+    <text x="36" y="530">STATUS register</text>
+    <text x="36" y="552">irq (= en &amp; pending)</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- Time axis grid + tick labels                                  -->
+  <!-- ============================================================ -->
+  <line class="axis" x1="220" y1="68" x2="220" y2="568"/>
+  <line class="axis" x1="1056" y1="68" x2="1056" y2="568"/>
+  <g class="grid">
+    <line x1="280"  y1="68" x2="280"  y2="568"/>
+    <line x1="340"  y1="68" x2="340"  y2="568"/>
+    <line x1="400"  y1="68" x2="400"  y2="568"/>
+    <line x1="460"  y1="68" x2="460"  y2="568"/>
+    <line x1="520"  y1="68" x2="520"  y2="568"/>
+    <line x1="580"  y1="68" x2="580"  y2="568"/>
+    <line x1="640"  y1="68" x2="640"  y2="568"/>
+    <line x1="700"  y1="68" x2="700"  y2="568"/>
+    <line x1="760"  y1="68" x2="760"  y2="568"/>
+    <line x1="820"  y1="68" x2="820"  y2="568"/>
+    <line x1="880"  y1="68" x2="880"  y2="568"/>
+    <line x1="940"  y1="68" x2="940"  y2="568"/>
+    <line x1="1000" y1="68" x2="1000" y2="568"/>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- clk: 25 small pulses                                          -->
+  <!-- ============================================================ -->
+  <g class="wave-low">
+    <path d="M 220 108 H 230 V 92 H 240 V 108 H 250 V 92 H 260 V 108 H 270 V 92 H 280 V 108 H 290 V 92 H 300 V 108 H 310 V 92 H 320 V 108 H 330 V 92 H 340 V 108 H 350 V 92 H 360 V 108 H 370 V 92 H 380 V 108 H 390 V 92 H 400 V 108 H 410 V 92 H 420 V 108 H 430 V 92 H 440 V 108 H 450 V 92 H 460 V 108 H 470 V 92 H 480 V 108 H 490 V 92 H 500 V 108 H 510 V 92 H 520 V 108"/>
+  </g>
+  <text class="tiny muted" x="520" y="78">(...continues at 50 MHz throughout inference...)</text>
+
+  <!-- ============================================================ -->
+  <!-- soft_reset: low after init                                    -->
+  <!-- ============================================================ -->
+  <line class="wave-low" x1="220" y1="148" x2="240" y2="148"/>
+  <line class="wave-low" x1="240" y1="148" x2="240" y2="138"/>
+  <line class="wave-low" x1="240" y1="138" x2="260" y2="138"/>
+  <line class="wave-low" x1="260" y1="138" x2="260" y2="148"/>
+  <line class="wave-low" x1="260" y1="148" x2="1056" y2="148"/>
+  <text class="tiny muted" x="244" y="134">host writes</text>
+  <text class="tiny muted" x="244" y="125">CTRL[1]=1,0</text>
+
+  <!-- ============================================================ -->
+  <!-- start_pulse: short pulse after reset                          -->
+  <!-- ============================================================ -->
+  <line class="wave-low" x1="220" y1="190" x2="296" y2="190"/>
+  <rect class="wave-pulse" x="296" y="174" width="8" height="16"/>
+  <line class="wave-low" x1="304" y1="190" x2="1056" y2="190"/>
+  <text class="tiny muted" x="284" y="170">CTRL[0]=1</text>
+
+  <!-- ============================================================ -->
+  <!-- state[4:0]: bus-style segmented bar                           -->
+  <!-- ============================================================ -->
+  <g>
+    <rect class="wave-bus" x="220" y="216" width="80"  height="22" rx="3"/>
+    <text class="stagelabel" x="260" y="231">IDLE</text>
+
+    <rect class="wave-bus" x="300" y="216" width="60"  height="22" rx="3"/>
+    <text class="stagelabel" x="330" y="231">STEM</text>
+
+    <rect class="wave-bus" x="360" y="216" width="48"  height="22" rx="3"/>
+    <text class="stagelabel" x="384" y="231">B1_DW</text>
+
+    <rect class="wave-bus" x="408" y="216" width="48"  height="22" rx="3"/>
+    <text class="stagelabel" x="432" y="231">B1_PW</text>
+
+    <rect class="wave-bus-warm" x="456" y="216" width="46"  height="22" rx="3"/>
+    <text class="stagelabel" x="479" y="231">B1_WALK</text>
+
+    <rect class="wave-bus" x="502" y="216" width="44" height="22" rx="3"/>
+    <text class="stagelabel" x="524" y="231">B2_DW</text>
+
+    <rect class="wave-bus" x="546" y="216" width="44" height="22" rx="3"/>
+    <text class="stagelabel" x="568" y="231">B2_PW</text>
+
+    <rect class="wave-bus-warm" x="590" y="216" width="48" height="22" rx="3"/>
+    <text class="stagelabel" x="614" y="231">B2_WALK</text>
+
+    <rect class="wave-bus" x="638" y="216" width="48" height="22" rx="3"/>
+    <text class="stagelabel" x="662" y="231">B3_DW</text>
+
+    <rect class="wave-bus" x="686" y="216" width="48" height="22" rx="3"/>
+    <text class="stagelabel" x="710" y="231">B3_PW</text>
+
+    <rect class="wave-bus-warm" x="734" y="216" width="48" height="22" rx="3"/>
+    <text class="stagelabel" x="758" y="231">B3_WALK</text>
+
+    <rect class="wave-bus" x="782" y="216" width="60" height="22" rx="3"/>
+    <text class="stagelabel" x="812" y="231">GAP</text>
+
+    <rect class="wave-bus" x="842" y="216" width="60" height="22" rx="3"/>
+    <text class="stagelabel" x="872" y="231">FC</text>
+
+    <rect class="wave-bus" x="902" y="216" width="60" height="22" rx="3"/>
+    <text class="stagelabel" x="932" y="231">ARGMAX</text>
+
+    <rect class="wave-bus" x="962" y="216" width="94" height="22" rx="3"/>
+    <text class="stagelabel" x="1009" y="231">DONE</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- stem_start: 1-cycle pulse at state entry; stem_done at end    -->
+  <!-- ============================================================ -->
+  <line class="wave-low" x1="220" y1="282" x2="300" y2="282"/>
+  <rect class="wave-pulse" x="300" y="270" width="6" height="14"/>
+  <line class="wave-low" x1="306" y1="282" x2="1056" y2="282"/>
+
+  <line class="wave-low" x1="220" y1="302" x2="352" y2="302"/>
+  <rect class="wave-pulse" x="352" y="290" width="6" height="14"/>
+  <line class="wave-low" x1="358" y1="302" x2="1056" y2="302"/>
+
+  <!-- b1 group: 3 sub-row signals collapsed into one row, draw three pulse trios -->
+  <line class="wave-low" x1="220" y1="324" x2="360" y2="324"/>
+  <rect class="wave-pulse" x="360" y="312" width="6" height="14"/>     <!-- b1_dw start -->
+  <line class="wave-low" x1="366" y1="324" x2="402" y2="324"/>
+  <rect class="wave-pulse" x="402" y="312" width="6" height="14"/>     <!-- b1_dw done -->
+  <line class="wave-low" x1="408" y1="324" x2="408" y2="324"/>
+  <rect class="wave-pulse" x="408" y="312" width="6" height="14"/>     <!-- b1_pw start -->
+  <line class="wave-low" x1="414" y1="324" x2="450" y2="324"/>
+  <rect class="wave-pulse" x="450" y="312" width="6" height="14"/>     <!-- b1_pw done -->
+  <line class="wave-low" x1="456" y1="324" x2="456" y2="324"/>
+  <rect class="wave-pulse-warm" x="456" y="312" width="6" height="14"/><!-- b1_res walk start -->
+  <line class="wave-low" x1="462" y1="324" x2="496" y2="324"/>
+  <rect class="wave-pulse-warm" x="496" y="312" width="6" height="14"/><!-- b1_res walk done -->
+  <line class="wave-low" x1="502" y1="324" x2="1056" y2="324"/>
+
+  <!-- b2 group -->
+  <line class="wave-low" x1="220" y1="366" x2="502" y2="366"/>
+  <rect class="wave-pulse" x="502" y="354" width="6" height="14"/>     <!-- b2_dw start -->
+  <line class="wave-low" x1="508" y1="366" x2="540" y2="366"/>
+  <rect class="wave-pulse" x="540" y="354" width="6" height="14"/>     <!-- b2_dw done -->
+  <line class="wave-low" x1="546" y1="366" x2="546" y2="366"/>
+  <rect class="wave-pulse" x="546" y="354" width="6" height="14"/>     <!-- b2_pw start -->
+  <line class="wave-low" x1="552" y1="366" x2="584" y2="366"/>
+  <rect class="wave-pulse" x="584" y="354" width="6" height="14"/>     <!-- b2_pw done -->
+  <line class="wave-low" x1="590" y1="366" x2="590" y2="366"/>
+  <rect class="wave-pulse-warm" x="590" y="354" width="6" height="14"/><!-- b2 walk start -->
+  <line class="wave-low" x1="596" y1="366" x2="632" y2="366"/>
+  <rect class="wave-pulse-warm" x="632" y="354" width="6" height="14"/><!-- b2 walk done -->
+  <line class="wave-low" x1="638" y1="366" x2="1056" y2="366"/>
+
+  <!-- b3 group -->
+  <line class="wave-low" x1="220" y1="408" x2="638" y2="408"/>
+  <rect class="wave-pulse" x="638" y="396" width="6" height="14"/>     <!-- b3_dw start -->
+  <line class="wave-low" x1="644" y1="408" x2="680" y2="408"/>
+  <rect class="wave-pulse" x="680" y="396" width="6" height="14"/>     <!-- b3_dw done -->
+  <line class="wave-low" x1="686" y1="408" x2="686" y2="408"/>
+  <rect class="wave-pulse" x="686" y="396" width="6" height="14"/>     <!-- b3_pw start -->
+  <line class="wave-low" x1="692" y1="408" x2="728" y2="408"/>
+  <rect class="wave-pulse" x="728" y="396" width="6" height="14"/>     <!-- b3_pw done -->
+  <line class="wave-low" x1="734" y1="408" x2="734" y2="408"/>
+  <rect class="wave-pulse-warm" x="734" y="396" width="6" height="14"/><!-- b3 walk start -->
+  <line class="wave-low" x1="740" y1="408" x2="776" y2="408"/>
+  <rect class="wave-pulse-warm" x="776" y="396" width="6" height="14"/><!-- b3 walk done -->
+  <line class="wave-low" x1="782" y1="408" x2="1056" y2="408"/>
+
+  <!-- gap / fc / argmax group -->
+  <line class="wave-low" x1="220" y1="450" x2="782" y2="450"/>
+  <rect class="wave-pulse" x="782" y="438" width="6" height="14"/>     <!-- gap start -->
+  <line class="wave-low" x1="788" y1="450" x2="836" y2="450"/>
+  <rect class="wave-pulse" x="836" y="438" width="6" height="14"/>     <!-- gap done -->
+  <line class="wave-low" x1="842" y1="450" x2="842" y2="450"/>
+  <rect class="wave-pulse" x="842" y="438" width="6" height="14"/>     <!-- fc start -->
+  <line class="wave-low" x1="848" y1="450" x2="896" y2="450"/>
+  <rect class="wave-pulse" x="896" y="438" width="6" height="14"/>     <!-- fc done -->
+  <line class="wave-low" x1="902" y1="450" x2="902" y2="450"/>
+  <rect class="wave-pulse" x="902" y="438" width="6" height="14"/>     <!-- argmax -->
+  <line class="wave-low" x1="908" y1="450" x2="1056" y2="450"/>
+
+  <!-- output_valid: pulse at start of DONE -->
+  <line class="wave-low" x1="220" y1="492" x2="962" y2="492"/>
+  <rect class="wave-pulse" x="962" y="478" width="8" height="16"/>
+  <line class="wave-low" x1="970" y1="492" x2="1056" y2="492"/>
+
+  <!-- core_done: rising edge at DONE, sticky until next start or soft_reset -->
+  <line class="wave-low" x1="220" y1="514" x2="962" y2="514"/>
+  <line class="wave-low" x1="962" y1="514" x2="962" y2="500"/>
+  <line class="wave-low" x1="962" y1="500" x2="1056" y2="500"/>
+
+  <!-- STATUS register: latched into AXI-Lite -->
+  <rect class="wave-bus" x="220" y="522" width="742" height="22" rx="3"/>
+  <text class="stagelabel" x="591" y="537">STATUS = 0  (done=0, output_valid=0)</text>
+  <rect class="wave-bus" x="962" y="522" width="94" height="22" rx="3"/>
+  <text class="stagelabel" x="1009" y="537">0x3</text>
+
+  <!-- irq -->
+  <line class="wave-low" x1="220" y1="554" x2="962" y2="554"/>
+  <line class="wave-low" x1="962" y1="554" x2="962" y2="544"/>
+  <line class="wave-low" x1="962" y1="544" x2="1056" y2="544"/>
+
+  <!-- Footer notes -->
+  <text class="tiny muted" x="220" y="585">Engine start/done are 1-cycle pulses; the FSM stays in each state for the engine's full multi-cycle run.</text>
+  <text class="tiny muted" x="220" y="595">irq only rises when CTRL.IRQ_EN[0] is set; the host clears it by writing 1 to IRQ_STATUS[0] (W1C).</text>
+</svg>

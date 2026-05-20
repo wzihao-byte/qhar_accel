@@ -24,21 +24,19 @@ natural target for a small, fully verified INT8 accelerator.
 
 ## 2. Model Design
 
-TinyCSIConvNet is the hardware-friendly baseline. It uses only Conv1D, ReLU,
-global average pooling, and a fully connected output layer; there is no
-recurrent state, no softmax attention, and no irregular memory access pattern.
-Concretely, the network maps 90 CSI input channels to 16 channels with a
-same-length `k=5` Conv1D, maps 16 channels to 32 channels with a same-length
-`k=3` Conv1D, applies global average pooling along the time axis, and projects
-the 32 pooled features to seven activity classes. This keeps the first
-accelerator small enough that the full PyTorch-to-RTL path remains tractable,
-while preserving the operations that dominate larger CSI models.
+**HWTcnCSI is the active commercial IP target.** It uses dilated
+depthwise-separable Conv1D blocks for longer temporal context while controlling
+parameter and MAC counts, ending in global average pooling, a fully connected
+projection, and argmax over seven activity classes. The full UT-HAR FP32/INT8
+workflow plus PYNQ-Z2 reference block design and Cortex-A9 hello-world firmware
+are delivered for HWTcnCSI.
 
-HWTcnCSI keeps the same regular operation set but introduces dilated
-depthwise-separable Conv1D blocks to increase the temporal receptive field
-while controlling parameter and MAC counts. It is the proposed model in this
-repository, and the UT-HAR FP32/INT8 workflow has now been completed for both
-TinyCSIConvNet and HWTcnCSI.
+**TinyCSIConvNet is a frozen historical baseline**, retained as the smallest
+Conv1D → GAP → FC reference that motivated the early
+PyTorch-to-RTL bring-up. It maps 90 CSI input channels through `k=5` and `k=3`
+Conv1D stages to 32 pooled features and seven classes. No further work is
+planned on TinyCSIConvNet; the multi-seed evidence, comparison tables, and
+synthesis numbers below quote it only for the historical record.
 
 The HWTcnCSI RTL/IP direction is captured in
 `docs/hw_tcn_csi_rtl_architecture.md`. That plan keeps the core board-agnostic
@@ -50,6 +48,13 @@ The commercial-readiness roadmap is tracked in
 `docs/commercial_ip_roadmap.md`. Treat that file as the persistent plan for
 closing the gap from research RTL evidence to a company-evaluable edge-AI IP
 package.
+
+## License
+
+Q-HAR-Accel is proprietary commercial IP. This repository is not open source.
+The materials are available only for internal evaluation unless a separate
+written commercial license grants additional rights. See
+[LICENSE](LICENSE) for the full terms.
 
 ## Quick Eval
 
@@ -122,58 +127,54 @@ expected for symmetric per-tensor quantization, and cleanly fit the
 
 ## 5. Hardware Architecture
 
-The original integration top, `qhar_top.v`, instantiates a Conv1D engine, a
-fully connected engine, and a controller around a shared signed 8x8 MAC unit
-that produces an INT32 partial sum. The first observable synthesis top,
-`qhar_tiny_int8_top_synth`, proved that the final logits and class output must
-be externally visible; otherwise Vivado can optimize the datapath into a
-trivial smoke-test netlist.
+The current production RTL is `hw_tcn_csi_top_axi` (the AXI shell) wrapping
+`hw_tcn_csi_top_mc_seq` (the sequenced multi-cycle inner core). The AXI shell
+exposes one AXI4-Lite slave for control/status/results and two AXI4-Stream
+slaves for input activations and weight loading (the latter uses `TID` to
+select a `cfg_target`). The inner core is a 15-state FSM that walks eight
+compute engine instances over the cfg_target-loaded weight, bias, requant
+constant, and ping-pong activation BRAM banks. Three structural views of the
+IP — module hierarchy, per-engine datapath microarchitecture, and one-inference
+timing — are documented in
+[`docs/hw_tcn_csi_rtl_architecture.md`](docs/hw_tcn_csi_rtl_architecture.md)
+with `docs/assets/qhar_chip_architecture.svg`, `docs/assets/qhar_datapath.svg`,
+and `docs/assets/qhar_timing.svg`. The AXI register map and stream protocol
+are documented in [`docs/ip_interface_spec.md`](docs/ip_interface_spec.md).
 
-The current hardware path adds a synthesis-friendlier multi-cycle top:
-`qhar_tiny_int8_top_mc_synth`. Its core sequences Conv1, requant/ReLU, Conv2,
-requant/ReLU, GAP, FC, and argmax with explicit FSM states and bounded MAC
-reuse. The arithmetic contract remains unchanged: INT8 activations and weights,
-INT32 bias and accumulation, and signed multiplier-shift requantization of the
-form `sat_int8((acc_int32 * M) >>> S)`. This top is still a research RTL
-milestone rather than a deployable FPGA accelerator, but it now gives real
-synthesis evidence for the full TinyCSIConvNet tensor shape.
+The arithmetic contract is INT8 activations and weights, INT32 bias and
+accumulation, and signed multiplier-shift requantization with the rounded
+formula `sat_int8(((acc_int32 * M) + 2^(S-1)) >>> S)` at every layer
+boundary plus both branches of `residual_add_requant_int8`. See
+[Section 4 Quantization](#4-quantization) for the math and
+`docs/risk_and_limitations.md` for the supported / unsupported deployment
+scope.
 
-The multi-cycle path has also been refactored into a BRAM-friendly storage
-style. Large activation, weight, and intermediate buffers are no longer passed
-across module boundaries as whole unpacked arrays. Instead,
-`conv1d_engine_mc`, `gap_engine_mc`, and `fc_engine_bram` expose narrow
-address/data read ports and write ports, while `qhar_tiny_int8_top_mc`
-instantiates `bram_sp` storage banks with Vivado RAM-style attributes. The
-external `cfg_we/cfg_target/cfg_addr/cfg_wdata` loading interface is preserved,
-so weights remain runtime-loadable rather than fixed `$readmemh` ROMs. This is
-the L1/L2 storage refactor intended to let Vivado infer block RAM instead of
-large FF/MUX fabrics.
+The HWTcnCSI RTL primitives that the inner core composes are:
+`sat_int8` (combinational signed INT32-to-INT8 saturation), `requantize`
+(combinational requantize with `ROUND=1`), `residual_add_requant_int8`
+(scale-aligned dual-branch INT8 add), `depthwise_conv1d_engine_mc` (BRAM-port
+dilated depthwise Conv1D), `pointwise_conv1d_engine_mc` (BRAM-port 1x1 mixer),
+`gap_engine_mc` (streaming global average pool with built-in scale), and
+`fc_engine_bram` (BRAM-port FC). All weights remain runtime-loadable through
+the `cfg_we/cfg_target/cfg_addr/cfg_wdata` interface rather than baked into
+fixed `$readmemh` ROMs.
 
-The current Conv1 path goes one step further for throughput without returning
-to a full im2col buffer. `conv1d_engine_mc_pack4_lb` keeps a small current-time
-line/window buffer, forms the active four-lane INT8 activation pack only when a
-MAC group is issued, and feeds `mac4_int8` with packed Conv1 weights from
-`bram_sp_pack4_i8`. `PAR_MAC=4` is now wired through the main multi-cycle top,
-but complete activation im2col packs are not materialized into BRAM.
+### Frozen TinyCSIConvNet path
+
+The earlier TinyCSIConvNet RTL is retained as historical reference and is
+not the active commercial deliverable. The integration top `qhar_top.v`,
+the first observable synthesis top `qhar_tiny_int8_top_synth`, the
+multi-cycle synthesis top `qhar_tiny_int8_top_mc_synth`, the BRAM-friendly
+refactor `qhar_tiny_int8_top_mc`, and the `conv1d_engine_mc_pack4_lb` /
+`bram_sp_pack4_i8` packed-MAC path remain in `rtl/` but no further work is
+scheduled against them.
 
 ![MAC budget per layer](reports/figures/14_mac_breakdown.png)
 
-*Figure 2. Multiply-accumulate budget per layer for TinyCSIConvNet. The first
-Conv1D layer dominates the MAC count at roughly 1.8 M of 2.18 M total, which
-is consistent with its larger temporal extent and motivates pipelining the
-shared MAC unit.*
-
-For the proposed HWTcnCSI path, the project adds standalone RTL arithmetic
-blocks before a full optimized accelerator is attempted: `sat_int8` for
-combinational signed INT32 to INT8 saturation, `requantize` for combinational
-signed INT32 multiplier-shift requantization with saturation,
-`residual_add_requant_int8` for scale-aligned INT8 residual addition,
-`depthwise_conv1d` for same-length dilated depthwise Conv1D with INT8 inputs
-and weights and INT32 bias and output, and `pointwise_conv1d` for 1x1
-channel-mixing convolution with the same precision contract. These blocks are
-correctness-first and use internal arrays so testbenches can load deterministic
-values directly; AXI, DDR, board-specific interfaces, and a full HWTcnCSI
-top-level accelerator are deferred.
+*Figure 2. Multiply-accumulate budget per layer for the frozen
+TinyCSIConvNet reference. The first Conv1D layer dominates the MAC count
+at roughly 1.8 M of 2.18 M total. HWTcnCSI uses different layer shapes;
+its per-layer breakdown is in `tb/vectors/hw_tcn_csi/manifest.json`.*
 
 ## 6. Software Results
 
@@ -601,57 +602,93 @@ This synthesis experiment exposed several practical issues worth recording:
 
 The project targets Conda environment `qhar` with Python 3.10.20 and
 PyTorch 2.11.0+cpu, using `iverilog 12.0` for simulation. After installing
-requirements with `pip install -r requirements.txt`, the typical sequence is to
-train with `python -m python.train --config configs/ut_har_tiny_csi_cnn.yaml`,
+requirements with `pip install -r requirements.txt`, the HWTcnCSI workflow is:
+train with `python -m python.train --config configs/ut_har_hw_tcn_csi.yaml`,
 evaluate the best validation checkpoint with `python -m python.evaluate`, run
-INT8 quantization via `scripts/run_quant.ps1`, export RTL test vectors via
-`scripts/run_export_vectors.ps1`, run the UT-HAR FP32 vs INT8 comparison via
-`scripts/run_ut_har_compare.ps1`, run the HWTcnCSI comparison via
-`scripts/run_ut_har_hw_tcn_compare.ps1`, and run RTL simulation via
-`scripts/run_iverilog.ps1`. Multi-seed UT-HAR evaluation is invoked with
-`scripts/run_ut_har_multiseed_compare.ps1`. Vivado synthesis, when available,
-is invoked with `scripts/run_vivado_synth.ps1`, and the implementation wrapper
-can be routed with `scripts/run_vivado_impl.ps1` after synthesis writes a DCP.
+INT8 quantization and golden inference via `scripts/run_ut_har_hw_tcn_compare.ps1`
+(which also exports the RTL test vectors under `tb/vectors/hw_tcn_csi/`), and
+run RTL simulation via `scripts/run_iverilog.ps1`. Multi-seed UT-HAR evaluation
+is invoked with `scripts/run_ut_har_multiseed_compare.ps1`. Cross-dataset
+evidence on NTU-Fi HAR runs through `scripts/run_ntu_fi_hw_tcn_compare.ps1`.
+Vivado synthesis is invoked with `scripts/run_vivado_synth.ps1`, the
+implementation wrapper can be routed with `scripts/run_vivado_impl.ps1` after
+synthesis writes a DCP, and the PYNQ-Z2 reference block design plus bitstream
+build is wired through `scripts/build_bitstream.ps1`. The frozen
+TinyCSIConvNet path keeps `scripts/run_quant.ps1`,
+`scripts/run_export_vectors.ps1`, and `scripts/run_ut_har_compare.ps1` for
+historical reproducibility only.
 
 ## 12. Limitations
 
-The first version uses a tiny model and a research RTL demonstration path.
-There is no physical FPGA board or live CSI capture pipeline. Vivado synthesis
-has run through `synth_design` on an observable full-size multi-cycle top
-before and after the BRAM-port refactor, and the packed4 implementation
-wrapper has completed place-and-route. The latest packed4/window-buffer design
-is area-feasible on the selected Artix-7 35T-scale part, but does not yet meet
-the 10 ns timing target after route; it is closer to a 60 MHz implementation
-until the Conv1 packed MAC path is pipelined further. The reported
-synthetic-dataset accuracy of 1.0000 reflects only the synthetic debug split
-and is not a real-world claim. RTL simulation checks selected vectors; full
-accuracy is checked in the Python INT8 golden model. GRU, LSTM, Transformer,
-Mamba, attention, and point-cloud graph models are out of scope for this first
-accelerator.
+The current deliverable is an IP evaluation package, not a productized chip
+or SDK. The HWTcnCSI RTL is timing-clean at 50 MHz on Artix-7 35T and Spartan
+S25 COST profiles; the 100 MHz PERF stretch is not met and is intentionally
+deferred. The reference PYNQ-Z2 bitstream build is wired (block design TCL +
+firmware) but requires a Vivado installation with Zynq-7000 device support to
+generate the actual `bitstream.bit` and `.elf`. The reported synthetic-dataset
+accuracy of 1.0000 reflects only the synthetic debug split and is not a
+real-world claim. RTL simulation checks selected vectors bit-exact; full
+accuracy is checked in the Python INT8 golden model. Cross-device transfer
+(ESP32, MediaTek, Broadcom, etc.) requires customer-side data collection and
+PTQ/QAT retraining; see `docs/risk_and_limitations.md`. GRU, LSTM,
+Transformer, Mamba, attention, and point-cloud graph models are out of scope.
 
 ## 13. Next Milestones
 
-The next hardware step is to pipeline the Conv1 packed4 accumulation path so
-the design can recover the 100 MHz timing target. After that, continue
-throughput and board-integration work with dual-port/banked memories,
-ping-pong activation buffers, and scheduled multi-lane reads while auditing
-that Vivado honors the DSP hints on the MAC products. The implementation
-wrapper should also be evolved into a real board or AXI-facing load/control
-interface before bitstream-oriented work. Software next steps are to improve
-UT-HAR robustness through repeated runs or cross-validation, add
-quantization-aware training, explore INT4 and mixed-precision quantization,
-and prepare a path toward FPGA deployment with live or replayed CSI streams.
+The Phase 4 RTL evidence, Phase 5 evaluation-package documentation, and Phase
+14 PYNQ-Z2 reference block design + Cortex-A9 hello-world firmware are all
+landed. Remaining work is tracked in
+[`docs/code_execution_plan_v3.md`](docs/code_execution_plan_v3.md) and the
+longer-horizon commercial roadmap in
+[`docs/commercial_ip_roadmap.md`](docs/commercial_ip_roadmap.md). The Phase 6
+productization track (cross-device data collection, customer-side
+retraining workflow, board-level demo video) is intentionally deferred until
+an evaluation customer is engaged.
 
 ## 14. Documentation
 
-Detailed design notes are split across `docs/model_design.md` (architecture
-and hardware rationale), `docs/quantization.md` (FP32, INT8 PTQ, bias scaling,
-and requantization), `docs/microarchitecture.md` (RTL datapath and
-module-level dataflow), `docs/multicycle_tiny_int8_top.md` (the new
-multi-cycle MAC-reuse synthesis top), `docs/synthesis_evidence.md` (latest
-Vivado synthesis evidence and resource diagnosis), `docs/verification_plan.md`
-(unit, integration, and golden-vector verification), and
-`docs/final_report.md` (formal project report).
+Phase 5 evaluation package (read these first):
+
+- [`docs/commercial_summary.md`](docs/commercial_summary.md) — one-page IP
+  positioning, target customers, delivery scope.
+- [`docs/ip_interface_spec.md`](docs/ip_interface_spec.md) — AXI4-Lite
+  register map, AXI4-Stream protocol, cfg_target map, integration timing.
+- [`docs/risk_and_limitations.md`](docs/risk_and_limitations.md) — what is
+  delivered, what is customer-side, cross-device transfer policy.
+- [`docs/hw_tcn_csi_rtl_architecture.md`](docs/hw_tcn_csi_rtl_architecture.md)
+  — three structural views (module hierarchy, per-engine datapath, one-
+  inference timing) plus the verification milestones.
+- [`docs/competitive_comparison.md`](docs/competitive_comparison.md) — IP
+  positioning against general NPUs, MCU/DSP software, and research CSI HAR.
+- [`docs/how_to_evaluate.md`](docs/how_to_evaluate.md) — three-step
+  clone → build → run path with prerequisites.
+- [`docs/reference_board_decision.md`](docs/reference_board_decision.md) —
+  PYNQ-Z2 selection rationale and Arty A7-35T alternative.
+- [`docs/code_execution_plan_v3.md`](docs/code_execution_plan_v3.md) —
+  current execution plan; supersedes v1/v2.
+- [`docs/commercial_ip_roadmap.md`](docs/commercial_ip_roadmap.md) — longer
+  horizon plan from research RTL to company-evaluable IP package.
+- [`docs/verification_plan.md`](docs/verification_plan.md) — unit,
+  integration, golden-vector, and Vivado verification milestones.
+
+Earlier design notes retained for context:
+
+- [`docs/model_design.md`](docs/model_design.md) — model architecture and
+  hardware rationale.
+- [`docs/quantization.md`](docs/quantization.md) — FP32, INT8 PTQ, bias
+  scaling, and requantization math.
+- [`docs/microarchitecture.md`](docs/microarchitecture.md) — RTL datapath
+  and module-level dataflow notes.
+- [`docs/multicycle_tiny_int8_top.md`](docs/multicycle_tiny_int8_top.md) —
+  frozen TinyCSIConvNet multi-cycle synthesis top.
+- [`docs/synthesis_evidence.md`](docs/synthesis_evidence.md) — earlier
+  Vivado synthesis evidence and resource diagnosis (superseded by Phase 4
+  PPA matrix in `reports/synthesis/`).
+- [`docs/cost_profile.md`](docs/cost_profile.md) — cost-down profile notes.
+- [`docs/baseline_freeze_v_perf.md`](docs/baseline_freeze_v_perf.md) —
+  baseline freeze rationale.
+- [`docs/final_report.md`](docs/final_report.md) — formal early project
+  report.
 
 ## 15. May 2026 Iteration Log
 
@@ -895,20 +932,3 @@ infeasible on both parts and is retained as portfolio context only: the
 dynamic power doubles vs COST (matching the doubled clock rate), with no
 functional advantage when timing fails.
 
-### 15.6 Still missing after this iteration
-
-- **Stage 9 cross-dataset** (NTU-Fi-HumanID or SignFi): blocked on which
-  second dataset to commit to and on whether that dataset is on the build
-  host. Plan W3 calls for a loader, config, runner, and a
-  `reports/comparison/ntu_fi_hw_tcn.md` row.
-- **Stage 12 ESP32 capture**: blocked on physical hardware. The capture
-  script (`scripts/capture_esp32_csi.ps1`) and stub
-  `data/captured/README.md` are in the working tree but no real capture
-  file is recorded yet. Once a capture exists, `replay_demo.py` already
-  accepts it via `--csi_file`.
-- **Stage 14 Bitstream + minimal firmware**: depends on Stage 5 AXI
-  wrapper (already in) and on a board-integration IPI block design +
-  bitstream build. Not started.
-- **100 MHz stretch** for routed timing closure: the COST / 20 ns
-  production target is met. The 10 ns stretch is not -- the PERF rows
-  above quantify the gap (-8.x ns WNS).
