@@ -1,45 +1,20 @@
-Q-HAR-Accel Proprietary Commercial License
+# Q-HAR-Accel Licensing Overview
 
-Copyright (c) 2024-2026 Zihao Wang. All rights reserved.
+Q-HAR-Accel uses a split licensing model.
 
-This repository and its contents, including but not limited to source code,
-RTL, firmware, scripts, documentation, diagrams, reports, model artifacts,
-test vectors, and other materials, are proprietary materials of the copyright
-holder.
+Some public reference files may be licensed under the MIT License. Those files
+are identified by `SPDX-License-Identifier: MIT`, directory-level license
+notices, or an explicit release manifest. The MIT license text is available at
+`licenses/MIT.txt`.
 
-This is not an open-source license.
+Commercial evaluation materials, production RTL/IP, customer-specific
+adapters, optimized weights, private reports, SDK/integration deliverables,
+and files marked `SPDX-License-Identifier: LicenseRef-QHAR-Commercial` are not
+covered by MIT unless explicitly stated in that file or in a signed agreement.
 
-Permission is granted only to view the repository contents and evaluate the
-materials for internal review purposes, unless a separate written commercial
-license agreement with the copyright holder grants additional rights.
+See `LICENSE_BOUNDARY.md` for the authoritative repository boundary.
 
-Without prior written permission from the copyright holder, you may not:
-
-- use the materials in a product, service, commercial project, production
-  system, silicon implementation, FPGA deployment, or customer deliverable;
-- copy, reproduce, publish, distribute, sublicense, sell, lease, transfer, or
-  otherwise make the materials available to any third party;
-- modify, adapt, translate, create derivative works from, or integrate the
-  materials into another project;
-- remove or alter copyright, license, attribution, confidentiality, or
-  proprietary notices;
-- use the project name, author name, repository name, diagrams, benchmarks, or
-  reported results to imply endorsement, certification, or partnership;
-- train, fine-tune, benchmark, or validate commercial systems using the
-  materials except as expressly permitted in a written agreement.
-
-Any commercial use, redistribution, sublicensing, production deployment,
-hardware integration, or derivative work requires a separate written commercial
-license from the copyright holder.
-
-The materials are provided "AS IS" for evaluation only, without warranty of any
-kind, express or implied, including but not limited to warranties of
-merchantability, fitness for a particular purpose, non-infringement, accuracy,
-availability, or suitability for production use. The copyright holder is not
-liable for any claim, damages, losses, liabilities, or expenses arising from
-access to, evaluation of, or use of the materials.
-
-If you have received a prior version of this repository under a different
-license, your rights to that prior version are governed by the license terms
-that applied to that version. This license governs this version and later
-versions unless expressly replaced by another written license.
+If you received a prior version of this repository under a different license,
+your rights to that prior version are governed by the license terms that
+applied to that version. This overview governs this version and later versions
+unless expressly replaced by another written license.

@@ -113,6 +113,23 @@ desktop.ini
 docs/_build/
 site/
 
+# Commercial-sensitive local drafts and generated pitch/review artifacts
+reports/pro_review/
+reports/pitch/
+docs/pitch/
+commercial/private/
+commercial/customer/
+commercial/*pipeline*.md
+commercial/*signed*.md
+commercial/*customer_specific*.md
+commercial/*actual_targets*.md
+commercial/*contacts*.md
+reports/demo/*.gif
+python/capture_ui.py
+scripts/generate_pitch_svgs.py
+scripts/render_*pitch*.ps1
+scripts/run_capture_ui.ps1
+
 # Local capture/debug outputs
 .claude/
 data/captured/**/*.csv

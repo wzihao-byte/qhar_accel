@@ -51,12 +51,36 @@ package.
 
 ## License
 
-Q-HAR-Accel is proprietary commercial IP. This repository is not open source.
-The materials are available only for internal evaluation unless a separate
-written commercial license grants additional rights. See
-[LICENSE](LICENSE) for the full terms.
+Q-HAR-Accel uses a split licensing model. Public reference files may be MIT
+only when explicitly marked by file-level SPDX, directory notice, or release
+manifest. Commercial RTL/IP, customer-specific adapters, optimized weights,
+private reports, production SDK/integration deliverables, and paid evaluation
+artifacts are not covered by MIT unless a file or signed agreement explicitly
+says so.
+
+See [LICENSE](LICENSE), [LICENSE.md](LICENSE.md),
+[LICENSE_BOUNDARY.md](LICENSE_BOUNDARY.md), and
+[LICENSE_MATRIX.md](LICENSE_MATRIX.md).
 
 ## Quick Eval
+
+For the $599 Pro RTL Evaluation Package RC1 self-service path, start here:
+
+```powershell
+python scripts/check_env.py
+python scripts/run_qhar_pro_smoke.py
+```
+
+Then follow [QUICKSTART.md](QUICKSTART.md). The RC1 package manifest,
+license matrix, known limitations, and commercial evaluation template are:
+
+```text
+PACKAGE_MANIFEST.md
+LICENSE_BOUNDARY.md
+LICENSE_MATRIX.md
+KNOWN_LIMITATIONS.md
+COMMERCIAL_EVALUATION_LICENSE.md
+```
 
 For a Phase 5 package review, start with the docs:
 
