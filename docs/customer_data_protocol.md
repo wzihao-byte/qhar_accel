@@ -22,6 +22,7 @@ field-performance guarantees.
 
 ## Minimum Pilot Dataset Shape
 
+- Capture-quality gate pass for every source device and setup.
 - Positive activity windows for every target class
 - No-activity windows
 - Unknown/out-of-scope motion windows
@@ -49,6 +50,7 @@ processing appendix. Do not commit these materials to the public repository.
 
 A customer-domain claim should not be made until the pilot has:
 
+- passed capture-quality checks for every CSI source
 - documented train/validation/test splits
 - reproduced INT8 export and golden-vector generation
 - run RTL regression on representative vectors

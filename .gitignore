@@ -60,6 +60,8 @@ reports/accuracy/*/*.log
 reports/quantization/*/*.npz
 reports/quantization/*/*.json
 reports/capture_eval/
+reports/capture/esp32s3_capture_quality.md
+reports/capture/esp32s3_capture_quality.json
 reports/rtl_compare/iverilog/
 reports/rtl_compare/*.log
 reports/rtl_compare/*.vvp

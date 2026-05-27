@@ -33,6 +33,23 @@ Live capture depends on:
 - timestamp and label discipline;
 - RF interference.
 
+## Current Risk Status
+
+Local ESP32-S3 testing has produced poor activity-recognition behavior. Treat
+that as a capture-quality and domain-shift risk. It is not evidence that the
+RTL/IP evaluation path is invalid, and it must not be converted into a
+customer-domain performance claim.
+
+Before using an ESP32-S3 recording for model work, run the capture quality
+gate:
+
+```powershell
+python scripts/assess_esp32_capture_quality.py --input data/captured/<capture>.csv
+```
+
+If the quality gate fails, debug capture setup before retraining or reporting
+false-positive metrics.
+
 ## Capture Metadata To Record
 
 Every capture should record:
