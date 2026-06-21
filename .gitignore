@@ -60,6 +60,8 @@ reports/accuracy/*/*.log
 reports/quantization/*/*.npz
 reports/quantization/*/*.json
 reports/capture_eval/
+reports/capture/esp32s3_capture_quality.md
+reports/capture/esp32s3_capture_quality.json
 reports/rtl_compare/iverilog/
 reports/rtl_compare/*.log
 reports/rtl_compare/*.vvp
@@ -112,6 +114,23 @@ desktop.ini
 # Documentation build
 docs/_build/
 site/
+
+# Commercial-sensitive local drafts and generated pitch/review artifacts
+reports/pro_review/
+reports/pitch/
+docs/pitch/
+commercial/private/
+commercial/customer/
+commercial/*pipeline*.md
+commercial/*signed*.md
+commercial/*customer_specific*.md
+commercial/*actual_targets*.md
+commercial/*contacts*.md
+reports/demo/*.gif
+python/capture_ui.py
+scripts/generate_pitch_svgs.py
+scripts/render_*pitch*.ps1
+scripts/run_capture_ui.ps1
 
 # Local capture/debug outputs
 .claude/

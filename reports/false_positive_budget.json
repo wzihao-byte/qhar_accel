@@ -1,0 +1,58 @@
+[
+  {
+    "threshold": 0.0,
+    "total_windows": 550,
+    "negative_windows": 50,
+    "positive_windows": 500,
+    "false_positive_windows": 0,
+    "false_positive_segments": 0,
+    "debounced_false_positive_windows": 0,
+    "debounced_false_positive_segments": 0,
+    "fp_per_min": 0.0,
+    "fp_per_hour": 0.0,
+    "debounced_fp_per_hour": 0.0,
+    "suppressed_low_conf_windows": 0
+  },
+  {
+    "threshold": 0.5,
+    "total_windows": 550,
+    "negative_windows": 50,
+    "positive_windows": 500,
+    "false_positive_windows": 0,
+    "false_positive_segments": 0,
+    "debounced_false_positive_windows": 0,
+    "debounced_false_positive_segments": 0,
+    "fp_per_min": 0.0,
+    "fp_per_hour": 0.0,
+    "debounced_fp_per_hour": 0.0,
+    "suppressed_low_conf_windows": 22
+  },
+  {
+    "threshold": 0.7,
+    "total_windows": 550,
+    "negative_windows": 50,
+    "positive_windows": 500,
+    "false_positive_windows": 0,
+    "false_positive_segments": 0,
+    "debounced_false_positive_windows": 0,
+    "debounced_false_positive_segments": 0,
+    "fp_per_min": 0.0,
+    "fp_per_hour": 0.0,
+    "debounced_fp_per_hour": 0.0,
+    "suppressed_low_conf_windows": 86
+  },
+  {
+    "threshold": 0.9,
+    "total_windows": 550,
+    "negative_windows": 50,
+    "positive_windows": 500,
+    "false_positive_windows": 0,
+    "false_positive_segments": 0,
+    "debounced_false_positive_windows": 0,
+    "debounced_false_positive_segments": 0,
+    "fp_per_min": 0.0,
+    "fp_per_hour": 0.0,
+    "debounced_fp_per_hour": 0.0,
+    "suppressed_low_conf_windows": 193
+  }
+]

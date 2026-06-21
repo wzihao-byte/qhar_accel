@@ -151,6 +151,55 @@ The initial implementation should reuse existing concepts from
 shared `requantize_pipe`, activation ping-pong storage, and an observable
 synthesis wrapper.
 
+### Architecture diagrams
+
+Three views of the IP, each answering a different question for an
+evaluator:
+
+**Figure A &mdash; module hierarchy and bus map.** Structural view of
+`hw_tcn_csi_top_axi` (the synthesizable IP boundary) and its inner
+`hw_tcn_csi_top_mc_seq`. The IP itself contains three AXI shell
+submodules (`u_regs` = `qhar_axi_lite_regs`, `u_input_stream` =
+`qhar_axi_stream_in`, `u_weight_stream` = `qhar_axi_stream_weight`) plus
+`u_core` = `hw_tcn_csi_top_mc_seq`. The dashed `qhar_axis_tid_injector`
+block is an **external** block-design helper used because plain AXI DMA
+masters cannot drive AXIS `TID` per packet on their own; it lives in
+`scripts/build_block_design.tcl`, not inside the IP. Inside `u_core`:
+the FSM controller, eight engine instances (`u_stem` =
+`conv1d_engine_mc`, three depthwise, three pointwise, `u_b1_res` =
+`residual_add_requant_int8`, the inline `gap_state` FSM, and `u_fc` =
+`fc_engine_bram`), nine `requantize` instances directly after each
+compute output (`u_stem_req`, six block dw/pw, `u_gap_req`, `u_fc_req`),
+plus three additional rescale-only `requantize` instances inside the
+WALK FSM stages (`u_b1_relu_req`, `u_b2_relu_req`, `u_b3_relu_req`,
+12 total), and the BRAM / register-file hierarchy. Data buses
+are annotated with widths; FSM start/done handshakes are drawn as
+dashed orange control wires.
+
+![Module hierarchy and bus map](assets/qhar_chip_architecture.svg)
+
+**Figure B &mdash; per-engine fixed-point datapath microarchitecture.**
+Zooms into one compute engine and the `requantize` block that follows it.
+Shows pipeline register boundaries (R0..R4), the INT8&times;INT8 signed
+multiplier, the INT32 accumulator with bias add, the rounded
+`((acc &middot; M) + 2^(S-1)) >>> S` requantization, ReLU clamp, and
+write-back to the activation BRAM. The lower-right panel breaks out
+`residual_add_requant_int8`, the dual-branch variant used for the block1
+residual add (left = `block1_pw_to_block1_residual`, right =
+`stem_to_block1_residual`).
+
+![Per-engine fixed-point datapath microarchitecture](assets/qhar_datapath.svg)
+
+**Figure C &mdash; one-inference timing and handshake.** Waveform showing
+the FSM state advancing through all 15 states, the per-engine
+`start`/`done` one-cycle pulses, the `output_valid` / `core_done` latch at
+the end, and the resulting AXI-Lite `STATUS` register transition. Stage
+widths illustrate ordering only; engine cycle counts are accumulator-
+length dependent and not drawn to literal scale. Orange bands mark the
+`*_WALK` residual / ReLU reconciliation stages.
+
+![One-inference FSM and handshake timing](assets/qhar_timing.svg)
+
 ## Module Plan
 
 | Module | Status | Purpose |

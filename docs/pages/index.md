@@ -2,14 +2,7 @@
 
 INT8 RTL accelerator package for WiFi CSI human activity recognition.
 
-```text
-CSI tensor [C,T]
-   -> HWTcnCSI Conv1D stem
-   -> dilated depthwise/pointwise temporal blocks
-   -> INT8 requantization + residual path
-   -> global average pooling
-   -> 7-class logits and argmax
-```
+![HWTcnCSI INT8 RTL pipeline](../assets/qhar_pipeline.svg)
 
 ## Evaluation Numbers
 
@@ -24,7 +17,9 @@ CSI tensor [C,T]
 
 ## Evidence Trail
 
+- [How to evaluate](../how_to_evaluate.md)
 - [Commercial summary](../commercial_summary.md)
+- [Competitive comparison](../competitive_comparison.md)
 - [IP interface specification](../ip_interface_spec.md)
 - [Risk and limitations](../risk_and_limitations.md)
 - [RTL architecture](../hw_tcn_csi_rtl_architecture.md)
@@ -33,6 +28,27 @@ CSI tensor [C,T]
 - [Vivado PPA matrix](../../reports/synthesis/ppa_matrix.md)
 - [NTU-Fi cross-dataset evidence](../../reports/comparison/ntu_fi_hw_tcn.md)
 - [PYNQ-Z2 reference firmware](../../firmware/qhar_pynq_z2/README.md)
+
+## How to evaluate
+
+| Step | Command / action | Output to inspect |
+| --- | --- | --- |
+| clone | `git clone https://github.com/wzihao-byte/qhar_accel.git`<br>`cd qhar_accel` | Local checkout with docs, RTL, scripts, vectors, and firmware. |
+| build_bitstream | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_bitstream.ps1 -Stamp eval_pynq_z2 -Jobs 4` | `reports/synthesis/example_design/eval_pynq_z2/bitstream.bit` plus Vivado reports. |
+| run firmware | Generate `qhar_weights.c`, build the Vitis baremetal app, then run the XSDB sequence in `firmware/qhar_pynq_z2/README.md`. | UART `[qhar]` boot, weight-load, class, and logit lines checked against exported vectors. |
+
+See [How to evaluate](../how_to_evaluate.md) for prerequisites and the complete
+three-step path.
+
+## Competitive Position
+
+Q-HAR-Accel is positioned against general NPU/module approaches, MCU/DSP
+software inference, CPU/cloud inference, and research-only WiFi-CSI HAR models.
+The claim is qualitative and evidence-scoped: Q-HAR-Accel is strongest when an
+evaluator needs a small, CSI-specialized, inspectable RTL/INT8 package rather
+than a universal pretrained model or a broad AI accelerator.
+
+See [competitive comparison](../competitive_comparison.md).
 
 ## Demo Artifact
 

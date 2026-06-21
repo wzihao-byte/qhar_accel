@@ -1,0 +1,12 @@
+# Q-HAR Commercial Evaluation License Placeholder
+
+This file is a placeholder for commercial evaluation terms. It is not a final
+legal agreement.
+
+Commercial evaluation materials may be provided only under a signed evaluation
+agreement or written authorization from the copyright holder. Unless otherwise
+agreed in writing, commercial evaluation materials may not be redistributed,
+sublicensed, published, used in production, or used to train or improve
+third-party products outside the agreed evaluation scope.
+
+Attorney review is required before use with customers.
