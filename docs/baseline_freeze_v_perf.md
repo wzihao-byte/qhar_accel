@@ -31,7 +31,7 @@ Notes:
 
 - Routed timing is not yet 100 MHz clean. The known long path is inside
   `core/u_conv1_engine`, from a packed group/window pipeline register into
-  `acc_reg`. This is the open issue called out in `README.md` section 10.
+  `acc_reg`. This is the open issue called out in [the synthesis log](../DEVELOPMENT.md#10-synthesis-status).
 - BRAM tile dropped from 25.5 (pre-packed4) to 11.5 because full activation
   packs are no longer materialized. This is the resource property the
   cost-down work is expected to preserve.
@@ -39,7 +39,7 @@ Notes:
 ## Software / RTL bit-exact references
 
 `scripts\run_iverilog.ps1` runs all of the unit and integration testbenches
-listed in `README.md` section 7. Every row in that table is required to keep
+listed in [the RTL test results](../DEVELOPMENT.md#7-rtl-verification-results). Every row in that table is required to keep
 reporting `mismatches=0 max_err=0` for any change advertised as
 "bit-exact" in Track B.
 
