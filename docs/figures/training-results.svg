@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="438" viewBox="0 0 1100 438" role="img" aria-labelledby="title desc">
+<title id="title">INT8 test accuracy improved for all three seeds</title>
+<desc id="desc">On UT-HAR, seed 42 improved from 88.2 to 90.0 percent, seed 52 from 85.6 to 88.4, and seed 62 from 81.0 to 87.0. Both runs use post-training quantization for export.</desc>
+<rect x="1" y="1" width="1098" height="436" rx="15" fill="#f7fafc" stroke="#dae4ea" stroke-width="2"/>
+<style>text { paint-order: stroke; stroke: #f7fafc; stroke-width: 5px; stroke-linejoin: round }</style>
+<g font-family="Arial, Helvetica, sans-serif" fill="#102d42">
+<text x="38.0" y="53" font-size="36" fill="#102d42" font-weight="700" text-anchor="start">INT8 accuracy improved across all three training runs</text>
+<circle cx="50.0" cy="101" r="10" stroke="#2957b0" stroke-width="4" fill="#f7fafc"/>
+<text x="72.0" y="109" font-size="23" fill="#2957b0" font-weight="700" text-anchor="start">Standard training</text>
+<circle cx="334.0" cy="101" r="10" stroke="#007563" stroke-width="4" fill="#007563"/>
+<text x="356.0" y="109" font-size="23" fill="#007563" font-weight="700" text-anchor="start">After quantization-aware fine-tuning</text>
+<text x="1060.0" y="109" font-size="20" fill="#435f72" font-weight="400" text-anchor="end">UT-HAR  /  500 windows</text>
+<path d="M228 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="228.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">80%</text>
+<path d="M338 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="338.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">82%</text>
+<path d="M448 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="448.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">84%</text>
+<path d="M558 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="558.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">86%</text>
+<path d="M668 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="668.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">88%</text>
+<path d="M778 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="778.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">90%</text>
+<path d="M888 148V368" fill="none" stroke="#d5e0ea" stroke-width="2"/>
+<text x="888.0" y="407" font-size="21" fill="#435f72" font-weight="400" text-anchor="middle">92%</text>
+<text x="38.0" y="192" font-size="24" fill="#102d42" font-weight="700" text-anchor="start">Seed 42</text>
+<path d="M679.0 184H778.0" stroke="#82baaf" stroke-width="6" />
+<circle cx="679.0" cy="184" r="10" stroke="#2957b0" stroke-width="4" fill="#f7fafc"/>
+<circle cx="778.0" cy="184" r="10" stroke="#007563" stroke-width="4" fill="#007563"/>
+<text x="659.0" y="192" font-size="24" fill="#2957b0" font-weight="700" text-anchor="end">88.2%</text>
+<text x="798.0" y="192" font-size="24" fill="#007563" font-weight="700" text-anchor="start">90.0%</text>
+<text x="1061.0" y="192" font-size="24" fill="#007563" font-weight="700" text-anchor="end">+1.8 pp</text>
+<text x="38.0" y="265" font-size="24" fill="#102d42" font-weight="700" text-anchor="start">Seed 52</text>
+<path d="M536.0 257H690.0" stroke="#82baaf" stroke-width="6" />
+<circle cx="536.0" cy="257" r="10" stroke="#2957b0" stroke-width="4" fill="#f7fafc"/>
+<circle cx="690.0" cy="257" r="10" stroke="#007563" stroke-width="4" fill="#007563"/>
+<text x="516.0" y="265" font-size="24" fill="#2957b0" font-weight="700" text-anchor="end">85.6%</text>
+<text x="710.0" y="265" font-size="24" fill="#007563" font-weight="700" text-anchor="start">88.4%</text>
+<text x="1061.0" y="265" font-size="24" fill="#007563" font-weight="700" text-anchor="end">+2.8 pp</text>
+<text x="38.0" y="338" font-size="24" fill="#102d42" font-weight="700" text-anchor="start">Seed 62</text>
+<path d="M283.0 330H613.0" stroke="#82baaf" stroke-width="6" />
+<circle cx="283.0" cy="330" r="10" stroke="#2957b0" stroke-width="4" fill="#f7fafc"/>
+<circle cx="613.0" cy="330" r="10" stroke="#007563" stroke-width="4" fill="#007563"/>
+<text x="263.0" y="338" font-size="24" fill="#2957b0" font-weight="700" text-anchor="end">81.0%</text>
+<text x="633.0" y="338" font-size="24" fill="#007563" font-weight="700" text-anchor="start">87.0%</text>
+<text x="1061.0" y="338" font-size="24" fill="#007563" font-weight="700" text-anchor="end">+6.0 pp</text>
+</g>
+</svg>
