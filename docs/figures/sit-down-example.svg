@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="472" viewBox="0 0 1100 472" role="img" aria-labelledby="title desc">
+<title id="title">Test window 176, sitting down</title>
+<desc id="desc">Left, the channel mean of the recorded CSI over 250 time steps. Right, a direct shift predicts a fall. Rounding changes the winning class to sitting down.</desc>
+<g font-family="Arial, Helvetica, sans-serif" fill="#102d42">
+<rect x="1" y="1" width="1098" height="470" rx="15" fill="#f7fafc" stroke="#dae4ea" stroke-width="2"/>
+<text x="38" y="41" font-size="18" font-weight="700" fill="#007563" text-anchor="start" letter-spacing="1.4">04    /    HWTCNCSI     •     UT-HAR TEST WINDOW 176</text>
+<text x="37" y="88" font-size="36" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">The person sat down. The model predicted a fall.</text>
+<path d="M545 122 L545 433" fill="none" stroke="#dae4ea" stroke-width="2"/>
+<text x="39" y="153" font-size="25" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">Mean CSI amplitude</text>
+<text x="39" y="186" font-size="21" font-weight="400" fill="#435f72" text-anchor="start" letter-spacing="0">90 channels · 250 time steps</text>
+<path d="M102 370.4 L498 370.4" fill="none" stroke="#dae4ea" stroke-width="1.5"/>
+<text x="89" y="377.4" font-size="19" font-weight="400" fill="#435f72" text-anchor="end" letter-spacing="0">19.0</text>
+<path d="M102 312.0 L498 312.0" fill="none" stroke="#dae4ea" stroke-width="1.5"/>
+<text x="89" y="319.0" font-size="19" font-weight="400" fill="#435f72" text-anchor="end" letter-spacing="0">19.4</text>
+<path d="M102 253.6 L498 253.6" fill="none" stroke="#dae4ea" stroke-width="1.5"/>
+<text x="89" y="260.6" font-size="19" font-weight="400" fill="#435f72" text-anchor="end" letter-spacing="0">19.8</text>
+<text x="102.0" y="410" font-size="19" font-weight="400" fill="#435f72" text-anchor="middle" letter-spacing="0">0</text>
+<text x="300.8" y="410" font-size="19" font-weight="400" fill="#435f72" text-anchor="middle" letter-spacing="0">125</text>
+<text x="498.0" y="410" font-size="19" font-weight="400" fill="#435f72" text-anchor="middle" letter-spacing="0">249</text>
+<text x="300" y="447" font-size="20" font-weight="400" fill="#435f72" text-anchor="middle" letter-spacing="0">Time step</text>
+<polyline points="102.0,312.5 103.6,304.1 105.2,300.8 106.8,365.1 108.4,310.3 110.0,365.8 111.5,254.6 113.1,311.5 114.7,362.9 116.3,311.4 117.9,309.3 119.5,317.0 121.1,365.3 122.7,253.1 124.3,357.4 125.9,360.4 127.4,314.8 129.0,370.9 130.6,300.1 132.2,246.5 133.8,300.4 135.4,247.2 137.0,362.6 138.6,378.0 140.2,311.2 141.8,306.3 143.3,369.7 144.9,244.3 146.5,359.5 148.1,308.1 149.7,299.1 151.3,307.0 152.9,362.0 154.5,358.9 156.1,245.0 157.7,299.8 159.3,311.9 160.8,302.4 162.4,310.0 164.0,311.9 165.6,304.1 167.2,249.3 168.8,248.1 170.4,306.1 172.0,306.0 173.6,307.5 175.2,309.4 176.7,252.0 178.3,304.7 179.9,310.5 181.5,302.5 183.1,312.3 184.7,363.6 186.3,305.7 187.9,302.0 189.5,309.3 191.1,244.8 192.7,372.4 194.2,306.8 195.8,244.7 197.4,309.5 199.0,354.2 200.6,302.1 202.2,313.8 203.8,357.4 205.4,362.3 207.0,248.6 208.6,315.2 210.1,307.9 211.7,246.9 213.3,361.2 214.9,305.5 216.5,301.8 218.1,310.3 219.7,308.3 221.3,364.4 222.9,242.8 224.5,361.9 226.0,367.2 227.6,353.4 229.2,310.1 230.8,312.8 232.4,301.0 234.0,308.4 235.6,249.3 237.2,299.7 238.8,361.1 240.4,306.9 242.0,251.4 243.5,305.2 245.1,301.6 246.7,256.1 248.3,255.3 249.9,366.9 251.5,253.1 253.1,258.9 254.7,315.2 256.3,360.2 257.9,247.5 259.4,315.7 261.0,303.3 262.6,253.4 264.2,254.5 265.8,312.4 267.4,250.0 269.0,250.2 270.6,256.4 272.2,308.7 273.8,308.6 275.3,299.7 276.9,303.2 278.5,312.5 280.1,306.5 281.7,307.5 283.3,248.1 284.9,328.1 286.5,251.9 288.1,316.3 289.7,264.2 291.3,306.6 292.8,258.9 294.4,305.6 296.0,305.0 297.6,250.4 299.2,258.1 300.8,254.9 302.4,306.5 304.0,255.6 305.6,311.6 307.2,247.1 308.7,307.4 310.3,251.9 311.9,310.2 313.5,314.1 315.1,372.6 316.7,308.7 318.3,253.7 319.9,301.5 321.5,252.6 323.1,256.6 324.7,250.4 326.2,311.2 327.8,253.2 329.4,304.3 331.0,252.3 332.6,243.9 334.2,251.8 335.8,255.4 337.4,256.6 339.0,247.1 340.6,300.8 342.1,248.0 343.7,246.3 345.3,246.8 346.9,313.6 348.5,257.3 350.1,253.0 351.7,257.1 353.3,251.0 354.9,314.3 356.5,249.8 358.0,254.8 359.6,250.7 361.2,249.4 362.8,244.5 364.4,256.9 366.0,253.2 367.6,308.1 369.2,310.6 370.8,246.8 372.4,242.5 374.0,244.1 375.5,249.6 377.1,311.3 378.7,259.1 380.3,251.3 381.9,252.2 383.5,242.2 385.1,241.1 386.7,248.5 388.3,246.8 389.9,251.5 391.4,253.4 393.0,254.5 394.6,249.7 396.2,247.9 397.8,249.4 399.4,258.0 401.0,248.7 402.6,261.0 404.2,254.5 405.8,246.6 407.3,246.9 408.9,256.1 410.5,254.0 412.1,257.8 413.7,250.9 415.3,254.3 416.9,251.2 418.5,253.8 420.1,255.5 421.7,251.5 423.3,249.0 424.8,250.5 426.4,252.3 428.0,248.4 429.6,253.0 431.2,255.8 432.8,251.9 434.4,307.3 436.0,249.9 437.6,249.9 439.2,252.0 440.7,256.6 442.3,246.4 443.9,252.5 445.5,247.7 447.1,254.2 448.7,252.4 450.3,262.8 451.9,244.0 453.5,245.8 455.1,248.2 456.7,246.5 458.2,253.4 459.8,248.3 461.4,247.3 463.0,248.9 464.6,252.5 466.2,250.7 467.8,249.8 469.4,250.8 471.0,248.3 472.6,250.2 474.1,245.3 475.7,256.7 477.3,250.1 478.9,247.1 480.5,250.2 482.1,250.9 483.7,249.4 485.3,245.2 486.9,250.0 488.5,255.3 490.0,252.4 491.6,242.9 493.2,249.2 494.8,254.7 496.4,257.6 498.0,249.1" stroke="#2957b0" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
+<text x="587" y="153" font-size="25" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">Top two INT8 scores</text>
+<text x="587" y="186" font-size="21" font-weight="400" fill="#435f72" text-anchor="start" letter-spacing="0">Higher score wins</text>
+<path d="M734 282 L904 293" fill="none" stroke="#ab451d" stroke-width="5"/>
+<circle cx="734" cy="282" r="7" fill="#ab451d"/>
+<circle cx="904" cy="293" r="7" fill="#ab451d"/>
+<text x="719" y="290" font-size="22" font-weight="700" fill="#ab451d" text-anchor="end" letter-spacing="0">Fall  21</text>
+<text x="919" y="301" font-size="22" font-weight="700" fill="#ab451d" text-anchor="start" letter-spacing="0">20  Fall</text>
+<path d="M734 359 L904 227" fill="none" stroke="#007563" stroke-width="5"/>
+<circle cx="734" cy="359" r="7" fill="#007563"/>
+<circle cx="904" cy="227" r="7" fill="#007563"/>
+<text x="719" y="367" font-size="22" font-weight="700" fill="#007563" text-anchor="end" letter-spacing="0">Sit down  14</text>
+<text x="919" y="235" font-size="22" font-weight="700" fill="#007563" text-anchor="start" letter-spacing="0">26  Sit down</text>
+<text x="705" y="422" font-size="22" font-weight="700" fill="#102d42" text-anchor="middle" letter-spacing="0">Direct shift</text>
+<text x="945" y="422" font-size="22" font-weight="700" fill="#102d42" text-anchor="middle" letter-spacing="0">Rounded shift</text>
+</g>
+</svg>

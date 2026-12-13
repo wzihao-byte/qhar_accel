@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="485" viewBox="0 0 1100 485" role="img" aria-labelledby="title desc">
+<title id="title">One group of four parallel INT8 products</title>
+<desc id="desc">The first four values in a 450-value input window are paired with the first four bytes of filter 0. The product sum is 6,607. Each filter uses its own weights and bias.</desc>
+<g font-family="Arial, Helvetica, sans-serif" fill="#102d42">
+<rect x="1" y="1" width="1098" height="483" rx="15" fill="#f7fafc" stroke="#dae4ea" stroke-width="2"/>
+<text x="38" y="41" font-size="18" font-weight="700" fill="#007563" text-anchor="start" letter-spacing="1.4">03    /    TINYCSICONVNET     •     FILTER 0 AT t = 100</text>
+<text x="37" y="88" font-size="36" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">Four products from one weight word</text>
+<text x="38" y="127" font-size="22" font-weight="400" fill="#435f72" text-anchor="start" letter-spacing="0">First group of 113   ·   Synthetic test input   ·   Channel 0, time steps 98–101</text>
+<text x="38" y="181" font-size="18" font-weight="700" fill="#435f72" text-anchor="start" letter-spacing="1.4">OPERATION</text>
+<text x="410" y="181" font-size="22" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Lane 0</text>
+<rect x="333" y="199" width="154" height="48" rx="7" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="410" y="232" font-size="27" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">−96</text>
+<text x="410" y="270" font-size="24" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">×</text>
+<rect x="333" y="279" width="154" height="48" rx="7" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="410" y="312" font-size="27" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">98</text>
+<path d="M334 342 L486 342" fill="none" stroke="#8ca2b2" stroke-width="2"/>
+<text x="410" y="380" font-size="27" font-weight="700" fill="#102d42" text-anchor="middle" letter-spacing="0">−9,408</text>
+<text x="587" y="181" font-size="22" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Lane 1</text>
+<rect x="510" y="199" width="154" height="48" rx="7" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="587" y="232" font-size="27" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">69</text>
+<text x="587" y="270" font-size="24" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">×</text>
+<rect x="510" y="279" width="154" height="48" rx="7" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="587" y="312" font-size="27" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">10</text>
+<path d="M511 342 L663 342" fill="none" stroke="#8ca2b2" stroke-width="2"/>
+<text x="587" y="380" font-size="27" font-weight="700" fill="#102d42" text-anchor="middle" letter-spacing="0">690</text>
+<text x="764" y="181" font-size="22" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Lane 2</text>
+<rect x="687" y="199" width="154" height="48" rx="7" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="764" y="232" font-size="27" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">67</text>
+<text x="764" y="270" font-size="24" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">×</text>
+<rect x="687" y="279" width="154" height="48" rx="7" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="764" y="312" font-size="27" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">73</text>
+<path d="M688 342 L840 342" fill="none" stroke="#8ca2b2" stroke-width="2"/>
+<text x="764" y="380" font-size="27" font-weight="700" fill="#102d42" text-anchor="middle" letter-spacing="0">4,891</text>
+<text x="941" y="181" font-size="22" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Lane 3</text>
+<rect x="864" y="199" width="154" height="48" rx="7" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="941" y="232" font-size="27" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">111</text>
+<text x="941" y="270" font-size="24" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">×</text>
+<rect x="864" y="279" width="154" height="48" rx="7" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="941" y="312" font-size="27" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">94</text>
+<path d="M865 342 L1017 342" fill="none" stroke="#8ca2b2" stroke-width="2"/>
+<text x="941" y="380" font-size="27" font-weight="700" fill="#102d42" text-anchor="middle" letter-spacing="0">10,434</text>
+<text x="38" y="232" font-size="24" font-weight="700" fill="#2957b0" text-anchor="start" letter-spacing="0">Buffered input</text>
+<text x="38" y="312" font-size="24" font-weight="700" fill="#007563" text-anchor="start" letter-spacing="0">INT8 weight</text>
+<text x="38" y="380" font-size="24" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">Product</text>
+<rect x="34" y="402" width="1032" height="57" rx="8" fill="#102c40" stroke="none" stroke-width="2"/>
+<text x="53" y="440" font-size="23" font-weight="700" fill="#b6d4e4" text-anchor="start" letter-spacing="0">INT32 accumulator</text>
+<text x="1042" y="440" font-size="26" font-weight="700" fill="#ffffff" text-anchor="end" letter-spacing="0">−37,371  (bias)    +    6,607  (sum)    =    −30,764</text>
+</g>
+</svg>

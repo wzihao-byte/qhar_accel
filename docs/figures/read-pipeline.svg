@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="444" viewBox="0 0 1100 444" role="img" aria-labelledby="title desc">
+<title id="title">Serial reads and pipelined reads over six clocks</title>
+<desc id="desc">The serial design issues two reads in six cycles. The pipeline issues one on every cycle and accumulates the first four products by cycle six. The letters identify successive input and weight pairs.</desc>
+<g font-family="Arial, Helvetica, sans-serif" fill="#102d42">
+<rect x="1" y="1" width="1098" height="442" rx="15" fill="#f7fafc" stroke="#dae4ea" stroke-width="2"/>
+<text x="38" y="41" font-size="18" font-weight="700" fill="#007563" text-anchor="start" letter-spacing="1.4">02    /    TINYCSICONVNET     •     SAME SINGLE MULTIPLIER</text>
+<text x="37" y="88" font-size="36" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">The next read can start before the last multiply</text>
+<text x="38" y="129" font-size="22" font-weight="400" fill="#435f72" text-anchor="start" letter-spacing="0">First six cycles after bias setup. A to F are consecutive input and weight pairs.</text>
+<text x="309" y="179" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Clock 1</text>
+<text x="445" y="179" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Clock 2</text>
+<text x="581" y="179" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Clock 3</text>
+<text x="717" y="179" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Clock 4</text>
+<text x="853" y="179" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Clock 5</text>
+<text x="989" y="179" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Clock 6</text>
+<text x="38" y="234" font-size="24" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">Original</text>
+<path d="M37 270 L1062 270" fill="none" stroke="#dae4ea" stroke-width="2"/>
+<text x="38" y="326" font-size="24" font-weight="700" fill="#102d42" text-anchor="start" letter-spacing="0">Pipelined</text>
+<rect x="246" y="199" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="309" y="232" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read A</text>
+<rect x="382" y="199" width="126" height="52" rx="6" fill="#e8edf1" stroke="none" stroke-width="2"/>
+<text x="445" y="232" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Wait</text>
+<rect x="518" y="199" width="126" height="52" rx="6" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="581" y="232" font-size="21" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">MAC A</text>
+<rect x="654" y="199" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="717" y="232" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read B</text>
+<rect x="790" y="199" width="126" height="52" rx="6" fill="#e8edf1" stroke="none" stroke-width="2"/>
+<text x="853" y="232" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">Wait</text>
+<rect x="926" y="199" width="126" height="52" rx="6" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="989" y="232" font-size="21" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">MAC B</text>
+<rect x="246" y="288" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="309" y="321" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read A</text>
+<rect x="382" y="288" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="445" y="321" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read B</text>
+<rect x="518" y="288" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="581" y="321" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read C</text>
+<rect x="654" y="288" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="717" y="321" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read D</text>
+<rect x="790" y="288" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="853" y="321" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read E</text>
+<rect x="926" y="288" width="126" height="52" rx="6" fill="#e8effe" stroke="none" stroke-width="2"/>
+<text x="989" y="321" font-size="21" font-weight="700" fill="#2957b0" text-anchor="middle" letter-spacing="0">Read F</text>
+<rect x="246" y="349" width="126" height="52" rx="6" fill="#e8edf1" stroke="none" stroke-width="2"/>
+<text x="309" y="382" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">—</text>
+<rect x="382" y="349" width="126" height="52" rx="6" fill="#e8edf1" stroke="none" stroke-width="2"/>
+<text x="445" y="382" font-size="21" font-weight="700" fill="#435f72" text-anchor="middle" letter-spacing="0">—</text>
+<rect x="518" y="349" width="126" height="52" rx="6" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="581" y="382" font-size="21" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">MAC A</text>
+<rect x="654" y="349" width="126" height="52" rx="6" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="717" y="382" font-size="21" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">MAC B</text>
+<rect x="790" y="349" width="126" height="52" rx="6" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="853" y="382" font-size="21" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">MAC C</text>
+<rect x="926" y="349" width="126" height="52" rx="6" fill="#ddf5ed" stroke="none" stroke-width="2"/>
+<text x="989" y="382" font-size="21" font-weight="700" fill="#007563" text-anchor="middle" letter-spacing="0">MAC D</text>
+<text x="38" y="380" font-size="19" font-weight="400" fill="#435f72" text-anchor="start" letter-spacing="0">Same clock</text>
+</g>
+</svg>
